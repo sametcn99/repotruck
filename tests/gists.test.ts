@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { simpleGit } from "simple-git";
 import { gistId } from "../src/services/gistApi.ts";
@@ -10,6 +10,9 @@ import {
   gistSyncSummary,
   syncWorkspaceGists,
 } from "../src/services/gists.ts";
+import { scanLocalCheckouts } from "../src/services/scanner.ts";
+import { loadWorkspace, updateWorkspace } from "../src/services/workspace.ts";
+import { agentsRecoveryPath } from "../src/services/workspaceRecovery.ts";
 import { readWorkspaceConfig } from "../src/services/workspaceRegistry.ts";
 import {
   CREATED_ID,
@@ -65,7 +68,7 @@ describe("GitHub Gist mirror", () => {
     ).toBeUndefined();
   });
 
-  test("clones public and secret Gists, skips unrelated paths, and keeps metadata out of the workspace map", async () => {
+  test("clones and indexes public and secret Gists and skips unrelated paths", async () => {
     const fixture = workspaceFixture();
     try {
       await fixture.save();
@@ -83,15 +86,25 @@ describe("GitHub Gist mirror", () => {
       const options = { ...fixture, github, git };
       const summary = await syncWorkspaceGists(options);
       expect(summary).toEqual({ synced: 2, ahead: 0, failed: 1, errors: { checkout: 1 } });
+      expect(existsSync(path.join(fixture.root, "gists", SECRET_ID, ".git"))).toBe(true);
+      expect(existsSync(path.join(fixture.root, ".repotruck", "gists"))).toBe(false);
       expect(gistSyncSummary(summary!)).toBe("Gists: 2 synced, 0 ahead, 1 failed (checkout: 1)");
       expect(readFileSync(path.join(occupied, "sentinel"), "utf8")).toBe("keep me");
-      expect(readFileSync(path.join(fixture.root, "AGENTS.md"), "utf8")).not.toContain(SECRET_ID);
+      const workspaceMap = readFileSync(path.join(fixture.root, "AGENTS.md"), "utf8");
+      expect(workspaceMap).toContain("## GitHub Gists");
+      expect(workspaceMap).toContain(`(gists/${PUBLIC_ID}/)`);
+      expect(workspaceMap).toContain(`(gists/${SECRET_ID}/)`);
+      expect(workspaceMap).not.toContain(CREATED_ID);
+      expect(workspaceMap).not.toContain(EXTERNAL_ID);
       expect((await readWorkspaceConfig(fixture.root, fixture.env))?.gists).toEqual([
         { id: PUBLIC_ID },
         { id: SECRET_ID },
       ]);
       const service = new GistService(options);
       expect(await service.sync([EXTERNAL_ID])).toEqual([{ id: EXTERNAL_ID, action: "cloned" }]);
+      expect(readFileSync(path.join(fixture.root, "AGENTS.md"), "utf8")).toContain(
+        `(gists/${EXTERNAL_ID}/)`,
+      );
       expect(await service.sync([PUBLIC_ID, PUBLIC_ID])).toEqual([
         { id: PUBLIC_ID, action: "current" },
       ]);
@@ -107,6 +120,177 @@ describe("GitHub Gist mirror", () => {
       );
       expect((await service.list(true)).every((row) => row.gist === null)).toBe(true);
       expect((await service.sync()).find(({ id }) => id === EXTERNAL_ID)?.action).toBe("current");
+
+      const gist = simpleGit(path.join(fixture.root, "gists", SECRET_ID));
+      await gist.remote(["set-url", "origin", `https://gist.github.com/${SECRET_ID}.git`]);
+      const repoPath = path.join(fixture.root, "gists", "example-repo");
+      await simpleGit().clone(remote.url, repoPath);
+      await simpleGit(repoPath).remote([
+        "set-url",
+        "origin",
+        "https://github.com/gists/example-repo.git",
+      ]);
+      const scanned = (await scanLocalCheckouts(fixture.root)).map(
+        ({ relativePath }) => relativePath,
+      );
+      expect(scanned).toContain("gists/example-repo");
+      expect(scanned).not.toContain(`gists/${SECRET_ID}`);
+    } finally {
+      fixture.cleanup();
+    }
+  }, 15000);
+
+  test("migrates a legacy checkout with its local history and changes, preserving both paths on collision", async () => {
+    const fixture = workspaceFixture();
+    try {
+      const remote = await gitRemoteFixture(fixture);
+      const { github } = gistApiFixture();
+      const git = new GistGit(fixture.root, undefined, () => remote.url);
+      const service = new GistService({ ...fixture, github, git });
+      expect(await service.sync([PUBLIC_ID])).toEqual([{ id: PUBLIC_ID, action: "cloned" }]);
+      const directory = path.join(fixture.root, "gists", PUBLIC_ID);
+      const legacy = path.join(fixture.root, ".repotruck", "gists", PUBLIC_ID);
+      mkdirSync(path.dirname(legacy), { recursive: true });
+      renameSync(directory, legacy);
+      const agentsPath = path.join(fixture.root, "AGENTS.md");
+      await updateWorkspace(fixture.root, (config) => ({ config, result: undefined }), fixture.env);
+      expect(readFileSync(agentsPath, "utf8")).toContain(`(.repotruck/gists/${PUBLIC_ID}/)`);
+      const head = await simpleGit(legacy).revparse(["HEAD"]);
+      writeFileSync(path.join(legacy, "local.txt"), "keep local changes");
+      expect(await service.localPath(PUBLIC_ID)).toBe(legacy);
+      expect((await service.list(true))[0]).toMatchObject({ id: PUBLIC_ID, local: "dirty" });
+
+      mkdirSync(directory);
+      writeFileSync(path.join(directory, "sentinel"), "keep destination files");
+      await expect(git.sync(PUBLIC_ID)).rejects.toThrow("Both legacy and new Gist paths exist");
+      expect(readFileSync(path.join(legacy, "local.txt"), "utf8")).toBe("keep local changes");
+      expect(readFileSync(path.join(directory, "sentinel"), "utf8")).toBe("keep destination files");
+      renameSync(directory, path.join(fixture.base, "collision"));
+
+      expect(await service.sync([PUBLIC_ID])).toMatchObject([
+        { id: PUBLIC_ID, stage: "checkout", error: expect.stringContaining("Dirty Gist checkout") },
+      ]);
+      expect(existsSync(legacy)).toBe(false);
+      expect(await service.localPath(PUBLIC_ID)).toBe(directory);
+      expect(readFileSync(path.join(directory, "local.txt"), "utf8")).toBe("keep local changes");
+      expect(await simpleGit(directory).revparse(["HEAD"])).toBe(head);
+      const migratedMap = readFileSync(agentsPath, "utf8");
+      expect(migratedMap).toContain(`(gists/${PUBLIC_ID}/)`);
+      expect(migratedMap).not.toContain(`(.repotruck/gists/${PUBLIC_ID}/)`);
+      await expect(git.sync(PUBLIC_ID)).rejects.toThrow("Dirty Gist checkout");
+    } finally {
+      fixture.cleanup();
+    }
+  }, 15000);
+
+  test("serializes concurrent syncs of a legacy Gist and only fast-forwards once", async () => {
+    const fixture = workspaceFixture();
+    try {
+      const remote = await gitRemoteFixture(fixture);
+      const { github } = gistApiFixture();
+      const makeService = () =>
+        new GistService({
+          ...fixture,
+          github,
+          git: new GistGit(fixture.root, undefined, () => remote.url),
+        });
+      const legacy = path.join(fixture.root, ".repotruck", "gists", PUBLIC_ID);
+      mkdirSync(path.dirname(legacy), { recursive: true });
+      await simpleGit().clone(remote.url, legacy);
+      fixture.config.gists = [{ id: PUBLIC_ID }];
+      await fixture.save();
+      await remote.commit("same.txt", "updated upstream\n");
+
+      const results = await Promise.all([
+        makeService().sync([PUBLIC_ID]),
+        makeService().sync([PUBLIC_ID]),
+      ]);
+      expect(
+        results
+          .flat()
+          .map(({ action }) => action)
+          .sort(),
+      ).toEqual(["current", "updated"]);
+      expect(existsSync(legacy)).toBe(false);
+      const directory = gistPath(fixture.root, PUBLIC_ID);
+      expect(readFileSync(path.join(directory, "same.txt"), "utf8")).toBe("updated upstream\n");
+      expect(await simpleGit(directory).revparse(["HEAD"])).toBe(
+        await remote.bare.revparse(["HEAD"]),
+      );
+      expect((await simpleGit(directory).raw(["remote", "get-url", "origin"])).trim()).toBe(
+        remote.url,
+      );
+      expect((await readWorkspaceConfig(fixture.root, fixture.env))?.gists).toEqual([
+        { id: PUBLIC_ID },
+      ]);
+      const map = readFileSync(path.join(fixture.root, "AGENTS.md"), "utf8");
+      expect(map.split(`(gists/${PUBLIC_ID}/)`)).toHaveLength(2);
+    } finally {
+      fixture.cleanup();
+    }
+  }, 15000);
+
+  test("leaves unrelated legacy repositories and checkouts with linked worktrees in place", async () => {
+    const fixture = workspaceFixture();
+    try {
+      const remote = await gitRemoteFixture(fixture);
+      const git = new GistGit(fixture.root, undefined, () => remote.url);
+      const legacy = path.join(fixture.root, ".repotruck", "gists", PUBLIC_ID);
+      mkdirSync(path.dirname(legacy), { recursive: true });
+      await simpleGit().clone(remote.url, legacy);
+      const local = simpleGit(legacy);
+      await local.remote(["set-url", "origin", "https://github.com/acme/unrelated.git"]);
+      await expect(git.sync(PUBLIC_ID)).rejects.toThrow("Gist origin does not match");
+      expect(existsSync(gistPath(fixture.root, PUBLIC_ID))).toBe(false);
+      expect(readFileSync(path.join(legacy, "same.txt"), "utf8")).toBe("initial\n");
+
+      await local.remote(["set-url", "origin", remote.url]);
+      const worktree = path.join(fixture.root, "linked gist");
+      await local.raw(["worktree", "add", "--detach", worktree]);
+      await expect(git.sync(PUBLIC_ID)).rejects.toThrow("repository has linked worktrees");
+      expect(existsSync(gistPath(fixture.root, PUBLIC_ID))).toBe(false);
+      expect(await simpleGit(worktree).revparse(["HEAD"])).toBe(await local.revparse(["HEAD"]));
+      expect(await git.localPath(PUBLIC_ID)).toBe(legacy);
+    } finally {
+      fixture.cleanup();
+    }
+  }, 15000);
+
+  test("recovers an interrupted map update after moving an already tracked Gist", async () => {
+    const fixture = workspaceFixture();
+    try {
+      const remote = await gitRemoteFixture(fixture);
+      const { github } = gistApiFixture();
+      const git = new GistGit(fixture.root, undefined, () => remote.url);
+      const service = new GistService({ ...fixture, github, git });
+      const legacy = path.join(fixture.root, ".repotruck", "gists", PUBLIC_ID);
+      mkdirSync(path.dirname(legacy), { recursive: true });
+      await simpleGit().clone(remote.url, legacy);
+      await updateWorkspace(
+        fixture.root,
+        (config) => ({ config: { ...config, gists: [{ id: PUBLIC_ID }] }, result: undefined }),
+        fixture.env,
+      );
+      const agentsPath = path.join(fixture.root, "AGENTS.md");
+      const savedMap = readFileSync(agentsPath, "utf8");
+      expect(savedMap).toContain(`(.repotruck/gists/${PUBLIC_ID}/)`);
+      const originalMap = path.join(fixture.base, "agents-before-sync.md");
+      renameSync(agentsPath, originalMap);
+      mkdirSync(agentsPath);
+
+      await expect(service.sync([PUBLIC_ID])).rejects.toThrow();
+      expect(existsSync(agentsRecoveryPath(fixture.root))).toBe(true);
+      expect(existsSync(legacy)).toBe(false);
+      expect(await git.localPath(PUBLIC_ID)).toBe(gistPath(fixture.root, PUBLIC_ID));
+      rmdirSync(agentsPath);
+      renameSync(originalMap, agentsPath);
+
+      const restored = await loadWorkspace(fixture.root, undefined, fixture.env);
+      expect(restored.gists).toEqual([{ id: PUBLIC_ID }]);
+      expect(existsSync(agentsRecoveryPath(fixture.root))).toBe(false);
+      const recoveredMap = readFileSync(agentsPath, "utf8");
+      expect(recoveredMap).toContain(`(gists/${PUBLIC_ID}/)`);
+      expect(recoveredMap).not.toContain(`(.repotruck/gists/${PUBLIC_ID}/)`);
     } finally {
       fixture.cleanup();
     }
@@ -184,6 +368,9 @@ describe("GitHub Gist mirror", () => {
         local: { action: "cloned" },
       });
       const directory = await service.localPath(CREATED_ID);
+      expect(readFileSync(path.join(fixture.root, "AGENTS.md"), "utf8")).toContain(
+        `(gists/${CREATED_ID}/)`,
+      );
       const original = await service.show(CREATED_ID);
       const edited = await service.edit(CREATED_ID, {
         expectedVersion: original.version,
@@ -228,6 +415,9 @@ describe("GitHub Gist mirror", () => {
       expect(items.has(CREATED_ID)).toBe(false);
       expect(await service.localPath(CREATED_ID)).toBe(directory);
       expect(existsSync(path.join(directory, "same.txt"))).toBe(true);
+      expect(readFileSync(path.join(fixture.root, "AGENTS.md"), "utf8")).toContain(
+        `(gists/${CREATED_ID}/)`,
+      );
       expect((await service.list()).find(({ id }) => id === CREATED_ID)).toMatchObject({
         local: "clean",
         gist: null,

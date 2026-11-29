@@ -2,6 +2,9 @@ import path from "node:path";
 import type { PresetRef } from "../presets/index.ts";
 import type { AgentsMdRepo, AgentsMdTemplateBlock } from "./agentsMd.ts";
 import { AGENTS_MD_FILENAME, writeAgentsMd } from "./config.ts";
+import { withWorkspaceLock } from "./workspaceLock.ts";
+import { regenerateWorkspaceMap } from "./workspaceRecovery.ts";
+import { readWorkspaceConfig } from "./workspaceRegistry.ts";
 
 export interface AgentsMdTemplateDefinition {
   name: string;
@@ -78,6 +81,21 @@ export interface ApplyAgentsMdTemplateResult {
   message: string;
 }
 
+async function writeTemplate(
+  input: ApplyAgentsMdTemplateInput,
+  template: AgentsMdTemplateBlock | null,
+) {
+  await withWorkspaceLock(async () => {
+    const { root, repos, preset, lastSync, aliases } = input;
+    const config = await readWorkspaceConfig(root);
+    if (config === null) {
+      await writeAgentsMd(root, repos, preset, lastSync, aliases, template);
+    } else {
+      await regenerateWorkspaceMap(root, config, template);
+    }
+  });
+}
+
 export async function applyAgentsMdTemplate(
   input: ApplyAgentsMdTemplateInput,
   templateName: string,
@@ -89,7 +107,7 @@ export async function applyAgentsMdTemplate(
       message: `unknown template: ${templateName} (available: ${templateNames().join(", ")})`,
     };
   }
-  await writeAgentsMd(input.root, input.repos, input.preset, input.lastSync, input.aliases, block);
+  await writeTemplate(input, block);
   return {
     ok: true,
     message: `applied template "${block.name}" to ${path.join(input.root, AGENTS_MD_FILENAME)}`,
@@ -99,7 +117,7 @@ export async function applyAgentsMdTemplate(
 export async function clearAgentsMdTemplate(
   input: ApplyAgentsMdTemplateInput,
 ): Promise<ApplyAgentsMdTemplateResult> {
-  await writeAgentsMd(input.root, input.repos, input.preset, input.lastSync, input.aliases, null);
+  await writeTemplate(input, null);
   return {
     ok: true,
     message: `removed the instructions template from ${path.join(input.root, AGENTS_MD_FILENAME)}`,

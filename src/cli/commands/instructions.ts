@@ -10,6 +10,7 @@ import {
   listAgentsMdTemplates,
 } from "../../services/templates.ts";
 import { loadWorkspace } from "../../services/workspace.ts";
+import { workspaceGistIndex } from "../../services/workspaceRecovery.ts";
 import { findLinkedWorktrees } from "../../services/worktree.ts";
 import { type CliContext, exitFail, requireExistingRoot, runAction } from "../shared.ts";
 
@@ -109,6 +110,7 @@ export function register(program: Command, _ctx: CliContext): void {
               aliases: config.aliases,
               pinned: config.pinned,
               worktrees,
+              ...(rawFormat === "agents" ? { gists: workspaceGistIndex(root, config.gists) } : {}),
             },
             rawFormat,
             options.out,

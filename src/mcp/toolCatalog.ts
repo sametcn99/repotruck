@@ -87,7 +87,7 @@ export const MCP_TOOL_CATALOG: readonly McpToolDoc[] = [
     name: "repotruck_agents_md",
     title: "Read AGENTS.md",
     description:
-      "Return the raw AGENTS.md workspace map for a workspace: workspace metadata, every repository with its relative path, agent rules, and the preserved custom instructions block. Read this to understand the workspace before working in it.",
+      "Read the AGENTS.md workspace map, including workspace metadata, repositories with relative paths, agent rules, and custom instructions. Use repotruck_gist_list for Gist inventory.",
   },
   {
     name: "repotruck_list_repos",

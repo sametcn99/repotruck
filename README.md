@@ -15,7 +15,7 @@ The TUI checks your current GitHub session and shows **Give star** only when you
 
 ## GitHub Gists
 
-Open **Gists** with `v j` in the dashboard and use `?` for shortcuts. Personal and all workspace syncs clone your public and secret Gists under `.repotruck/gists/<id>`. Use `repotruck sync --no-gists` to sync repositories only. Secret Gists are accessible to anyone who has their link.
+Open **Gists** with `v j` in the dashboard and use `?` for shortcuts. Personal and all workspace syncs clone your public and secret Gists under `gists/<id>` at the workspace root. On sync, existing checkouts under `.repotruck/gists/<id>` move to the new location with their local Git history and changes. Use `repotruck sync --no-gists` to sync repositories only. Secret Gists are accessible to anyone who has their link.
 
 ```bash
 repotruck gist list
@@ -26,7 +26,7 @@ repotruck gist edit <gist-id> --file notes.md --description "Updated notes"
 repotruck gist push <gist-id>
 ```
 
-`gist sync` with no IDs includes account and tracked Gists. Stage and commit local changes with Git before using `gist push`. `gist delete <gist-id> --yes` deletes the Gist on GitHub and keeps the local checkout. Set `--public` to create a public Gist. To create, edit, push, or delete, use a GitHub token with the `gist` scope or Gists write permission. Renew an older Repotruck device login with `repotruck auth logout` and `repotruck auth login`. MCP exposes the same operations under `repotruck_gist_*`.
+`gist sync` with no IDs includes account and tracked Gists. The workspace's generated `AGENTS.md` links to tracked Gist checkouts. Stage and commit local changes with Git before using `gist push`. `gist delete <gist-id> --yes` deletes the Gist on GitHub and keeps the local checkout. Set `--public` to create a public Gist. To create, edit, push, or delete, use a GitHub token with the `gist` scope or Gists write permission. Renew an older Repotruck device login with `repotruck auth logout` and `repotruck auth login`. MCP exposes the same operations under `repotruck_gist_*`.
 
 ## The dashboard
 

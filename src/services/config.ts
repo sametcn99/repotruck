@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { isPresetRef, type PresetRef, type RepoCategory } from "../presets/index.ts";
 import {
+  type AgentsMdGist,
   type AgentsMdRepo,
   type AgentsMdTemplateBlock,
   type AgentsMdWorktree,
@@ -175,6 +176,7 @@ export async function readAgentsMd(root: string): Promise<string | null> {
 export interface WriteAgentsMdExtra {
   pinned?: readonly string[];
   worktrees?: readonly AgentsMdWorktree[];
+  gists?: readonly AgentsMdGist[];
 }
 
 export async function writeAgentsMd(
@@ -199,6 +201,7 @@ export async function writeAgentsMd(
     template: templateBlock,
     pinned: extra?.pinned,
     worktrees: extra?.worktrees,
+    gists: extra?.gists,
   });
   if (existing === content) {
     return content;

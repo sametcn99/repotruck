@@ -2,12 +2,15 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { simpleGit } from "simple-git";
 import { CUSTOM_INSTRUCTIONS_BEGIN, CUSTOM_INSTRUCTIONS_END } from "../src/services/agentsMd.ts";
 import { GUIDE_BEGIN, GUIDE_VERSION, parseGuideVersion } from "../src/services/agentsMdGuide.ts";
 import { migrateAgentsMdGuides } from "../src/services/agentsMdMigration.ts";
 import type { RepotruckConfig } from "../src/services/config.ts";
 import { AGENTS_MD_FILENAME, readAgentsMd } from "../src/services/config.ts";
 import { updateWorkspace } from "../src/services/workspace.ts";
+import { PUBLIC_ID } from "./helpers/gists.ts";
+import { workspaceFixture } from "./helpers/hardening.ts";
 
 const tempRoots: string[] = [];
 let savedConfigDir: string | undefined;
@@ -120,6 +123,34 @@ describe("migrateAgentsMdGuides", () => {
     expect(result.failed).toBe(0);
     expect(await readAgentsMd(wsRoot)).toBe(before);
   });
+
+  test("indexes tracked legacy Gists when upgrading a version 1 guide without GitHub access", async () => {
+    const fixture = workspaceFixture();
+    try {
+      const legacy = path.join(fixture.root, ".repotruck", "gists", PUBLIC_ID);
+      mkdirSync(legacy, { recursive: true });
+      await simpleGit(legacy).init();
+      fixture.config.gists = [{ id: PUBLIC_ID }, { id: PUBLIC_ID }];
+      await fixture.save();
+      const custom = "- Keep my workspace rules.";
+      const oldMap = legacyAgentsMd(custom).replace(
+        "\n## Agent Rules",
+        "\n<!-- repotruck:guide begin v1 -->\n<!-- repotruck:guide end -->\n\n## Agent Rules",
+      );
+      writeFileSync(path.join(fixture.root, AGENTS_MD_FILENAME), oldMap, "utf8");
+      expect(parseGuideVersion(oldMap)).toBe(1);
+
+      expect(await migrateAgentsMdGuides(fixture.env)).toEqual({ migrated: 1, failed: 0 });
+      const refreshed = await readAgentsMd(fixture.root);
+      expect(parseGuideVersion(refreshed!)).toBe(GUIDE_VERSION);
+      expect(refreshed?.split(`(.repotruck/gists/${PUBLIC_ID}/)`)).toHaveLength(2);
+      expect(refreshed).toContain(custom);
+      expect(await migrateAgentsMdGuides(fixture.env)).toEqual({ migrated: 0, failed: 0 });
+      expect(await readAgentsMd(fixture.root)).toBe(refreshed);
+    } finally {
+      fixture.cleanup();
+    }
+  }, 15000);
 
   test("skips workspaces whose directory is gone without recreating it", async () => {
     const goneRoot = tempDir("repotruck-agentsmd-mig-gone-");

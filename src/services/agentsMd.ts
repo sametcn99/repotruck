@@ -13,6 +13,8 @@ export const CUSTOM_INSTRUCTIONS_PLACEHOLDER =
 export const TEMPLATE_BLOCK_BEGIN =
   "<!-- repotruck:template begin (this section is regenerated from the selected template on every rewrite) -->";
 export const TEMPLATE_BLOCK_END = "<!-- repotruck:template end -->";
+const GIST_INDEX_BEGIN = "<!-- repotruck:gist-index begin -->";
+const GIST_INDEX_END = "<!-- repotruck:gist-index end -->";
 
 export interface AgentsMdTemplateBlock {
   name: string;
@@ -35,6 +37,11 @@ export interface AgentsMdWorktree {
   mainRepoDir?: string | null;
 }
 
+export interface AgentsMdGist {
+  id: string;
+  relativePath: string | null;
+}
+
 export interface GenerateAgentsMdInput {
   preset: PresetRef;
   lastSync: string | null;
@@ -44,6 +51,18 @@ export interface GenerateAgentsMdInput {
   template?: AgentsMdTemplateBlock | null;
   pinned?: readonly string[];
   worktrees?: readonly AgentsMdWorktree[];
+  gists?: readonly AgentsMdGist[];
+}
+
+export function omitGistIndex(content: string): string {
+  const start = content.indexOf(GIST_INDEX_BEGIN);
+  const customStart = content.indexOf(CUSTOM_INSTRUCTIONS_BEGIN);
+  if (start === -1 || (customStart !== -1 && start > customStart)) return content;
+  const end = content.indexOf(GIST_INDEX_END, start);
+  if (end === -1) return content;
+  return (
+    content.slice(0, start) + content.slice(end + GIST_INDEX_END.length).replace(/^\r?\n\r?\n/, "")
+  );
 }
 
 export function extractCustomInstructions(content: string): string | null {
@@ -204,6 +223,18 @@ export function generateAgentsMd(input: GenerateAgentsMdInput): string {
     lines.push("*(none yet)*");
   } else {
     for (const repo of community) lines.push(renderEntry(repo, aliasByPath));
+  }
+
+  if (input.gists?.length) {
+    lines.push("", GIST_INDEX_BEGIN, "", "## GitHub Gists", "");
+    for (const { id, relativePath } of [...input.gists].sort((a, b) => a.id.localeCompare(b.id))) {
+      lines.push(
+        relativePath === null
+          ? `- \`${id}\` — local checkout unavailable`
+          : `- [\`${relativePath}\`](${relativePath}/)`,
+      );
+    }
+    lines.push("", GIST_INDEX_END);
   }
 
   if (input.worktrees !== undefined && input.worktrees.length > 0) {

@@ -1,23 +1,33 @@
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync } from "node:fs";
 import path from "node:path";
 import { cloneOrUpdate, firstErrorLine, gitWithTokenAuth } from "./cloner.ts";
 import { gistId } from "./gistApi.ts";
 import { sameDirectoryIdentity } from "./reorganizeRecovery.ts";
 import { withWorkspaceLock } from "./workspaceLock.ts";
 import { workspacePath } from "./workspacePaths.ts";
-import { inspectGitDotEntry } from "./worktree.ts";
+import { inspectGitDotEntry, repositoryMoveProblem } from "./worktree.ts";
 
 type Git = ReturnType<typeof gitWithTokenAuth>;
 export type GistLocalState = "missing" | "clean" | "dirty" | "invalid";
+export const GIST_CHECKOUT_DIR = "gists";
+export const LEGACY_GIST_CHECKOUT_DIR = `.repotruck/${GIST_CHECKOUT_DIR}`;
+export const GIST_LOCK_DIR = ".repotruck/gist-locks";
 
 export function gistPath(root: string, id: string): string {
-  const relativePath = `.repotruck/gists/${gistId(id)}`;
-  const directory = workspacePath(root, relativePath);
-  if (
-    inspectGitDotEntry(path.dirname(directory)).kind !== "none" ||
-    inspectGitDotEntry(path.dirname(path.dirname(directory))).kind !== "none"
-  )
+  const directory = workspacePath(root, `${GIST_CHECKOUT_DIR}/${gistId(id)}`);
+  if (inspectGitDotEntry(path.dirname(directory)).kind !== "none")
     throw new Error("The workspace Gist directory is inside an unrelated Git checkout");
+  return directory;
+}
+
+function legacyGistPath(root: string, id: string): string {
+  const directory = workspacePath(root, `${LEGACY_GIST_CHECKOUT_DIR}/${gistId(id)}`);
+  const parent = path.dirname(directory);
+  if (
+    inspectGitDotEntry(parent).kind !== "none" ||
+    inspectGitDotEntry(path.dirname(parent)).kind !== "none"
+  )
+    throw new Error("The legacy workspace Gist directory is inside an unrelated Git checkout");
   return directory;
 }
 
@@ -36,18 +46,40 @@ export class GistGit {
     this.remoteUrl = remoteUrl;
   }
 
-  private async locked<T>(id: string, action: (directory: string) => Promise<T>): Promise<T> {
-    const directory = gistPath(this.root, id);
+  private async locked<T>(id: string, action: () => Promise<T>): Promise<T> {
+    const lockDir = workspacePath(this.root, GIST_LOCK_DIR);
     return withWorkspaceLock(
       async () => {
         try {
-          return await action(gistPath(this.root, id));
+          return await action();
         } catch (error) {
           throw new Error(firstErrorLine(error, this.token));
         }
       },
-      { env: { REPOTRUCK_CONFIG_DIR: path.dirname(directory) }, lockName: `gist-${id}` },
+      { env: { REPOTRUCK_CONFIG_DIR: lockDir }, lockName: `gist-${gistId(id)}` },
     );
+  }
+
+  checkoutPath(id: string): string {
+    const directory = gistPath(this.root, id);
+    const legacyDirectory = legacyGistPath(this.root, id);
+    if (!existsSync(legacyDirectory)) return directory;
+    if (existsSync(directory))
+      throw new Error("Both legacy and new Gist paths exist; resolve the conflict first");
+    return legacyDirectory;
+  }
+
+  private async moveLegacyCheckout(directory: string, id: string): Promise<void> {
+    const legacyDirectory = this.checkoutPath(id);
+    if (legacyDirectory === directory) return;
+    await this.checkout(legacyDirectory, id);
+    const problem = repositoryMoveProblem(legacyDirectory);
+    if (problem) throw new Error(problem);
+    if (existsSync(gistPath(this.root, id))) {
+      throw new Error("Gist destination appeared during migration; both paths were preserved");
+    }
+    mkdirSync(path.dirname(directory), { recursive: true });
+    renameSync(legacyDirectory, directory);
   }
 
   private async checkout(directory: string, id: string): Promise<Git> {
@@ -91,7 +123,7 @@ export class GistGit {
 
   async status(id: string): Promise<GistLocalState> {
     try {
-      const directory = gistPath(this.root, id);
+      const directory = this.checkoutPath(id);
       if (!existsSync(directory)) return "missing";
       const git = await this.checkout(directory, id);
       return (await git.raw(["status", "--porcelain"])).trim() ? "dirty" : "clean";
@@ -101,7 +133,7 @@ export class GistGit {
   }
 
   async localPath(id: string): Promise<string> {
-    const directory = gistPath(this.root, id);
+    const directory = this.checkoutPath(id);
     if (!existsSync(directory)) throw new Error("Clone the Gist before opening it");
     try {
       await this.checkout(directory, id);
@@ -112,7 +144,9 @@ export class GistGit {
   }
 
   async sync(id: string): Promise<"cloned" | "updated" | "current" | "ahead"> {
-    return this.locked(id, async (directory) => {
+    return this.locked(id, async () => {
+      const directory = gistPath(this.root, id);
+      await this.moveLegacyCheckout(directory, id);
       if (!existsSync(directory)) {
         const url = this.remoteUrl(id);
         const result = await cloneOrUpdate(
@@ -138,7 +172,8 @@ export class GistGit {
   }
 
   async push(id: string): Promise<"pushed" | "current"> {
-    return this.locked(id, async (directory) => {
+    return this.locked(id, async () => {
+      const directory = this.checkoutPath(id);
       if (!existsSync(directory)) throw new Error("Clone the Gist before pushing");
       const git = await this.checkout(directory, id);
       const ref = await this.fetch(git, id);

@@ -88,6 +88,7 @@ export async function scanLocalCheckouts(
           const remote = await simpleGit(full).raw(["remote", "get-url", "origin"]);
           remoteUrl = remote.trim();
         } catch {}
+        if (remoteUrl?.toLowerCase().startsWith("https://gist.github.com/")) continue;
         found.push({
           relativePath: toPosixRelative(resolvedRoot, full),
           absolutePath: full,

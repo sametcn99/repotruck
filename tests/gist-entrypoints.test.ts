@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
@@ -7,8 +7,10 @@ import { buildCliProgram } from "../src/cli/index.ts";
 import type { CliContext } from "../src/cli/shared.ts";
 import { createRepotruckMcpServer } from "../src/mcp/server.ts";
 import { gistPath } from "../src/services/gistGit.ts";
+import { updateWorkspace } from "../src/services/workspace.ts";
 import { gistApiFixture, PUBLIC_ID, SECRET_ID } from "./helpers/gists.ts";
-import { workspaceFixture } from "./helpers/hardening.ts";
+import { gitRemoteFixture } from "./helpers/gitRemote.ts";
+import { remoteRepo, workspaceFixture } from "./helpers/hardening.ts";
 
 async function cli(args: string[], overrides: Partial<CliContext>) {
   const original = process.stdout.write;
@@ -22,7 +24,11 @@ async function cli(args: string[], overrides: Partial<CliContext>) {
     process.exitCode = 0;
     const program = await buildCliProgram(overrides);
     await program.parseAsync(args, { from: "user" });
-    return { stdout, exitCode: process.exitCode, payload: JSON.parse(stdout) };
+    return {
+      stdout,
+      exitCode: process.exitCode,
+      payload: args.includes("--json") ? JSON.parse(stdout) : undefined,
+    };
   } finally {
     process.stdout.write = original;
     process.exitCode = exitCode ?? 0;
@@ -35,6 +41,15 @@ test("headless sync includes Gists for an empty repo selection, redacts details,
   process.env.REPOTRUCK_CONFIG_DIR = fixture.configDir;
   try {
     const { github, requests } = gistApiFixture();
+    const remote = await gitRemoteFixture(fixture);
+    github.getRepo = async () => ({
+      ...remoteRepo,
+      name: "profile-repo",
+      httpsUrl: remote.url,
+      sshUrl: remote.url,
+    });
+    fixture.config.profiles = { focus: ["acme/profile-repo"] };
+    await fixture.save();
     // Force one per-ID checkout error without dialing a live Git transport.
     for (const id of [PUBLIC_ID, SECRET_ID])
       mkdirSync(gistPath(fixture.root, id), { recursive: true });
@@ -52,6 +67,11 @@ test("headless sync includes Gists for an empty repo selection, redacts details,
     });
     expect(result.stdout).not.toContain(SECRET_ID);
     expect(result.stdout).not.toContain("Secret notes");
+    requests.length = 0;
+    const all = await cli(["sync", "--scope", "all", ...flags], ctx);
+    expect(all.exitCode).toBe(1);
+    expect(all.payload.gists).toEqual(result.payload.gists);
+    expect(requests.filter(({ route }) => route === "/gists")).toHaveLength(1);
 
     for (const selector of [
       ["--no-gists"],
@@ -66,6 +86,12 @@ test("headless sync includes Gists for an empty repo selection, redacts details,
       expect(excluded.payload.gists).toBeUndefined();
       expect(requests.some(({ route }) => route === "/gists")).toBe(false);
     }
+    requests.length = 0;
+    const focused = await cli(["sync", "--profile", "focus", ...flags], ctx);
+    expect(focused.exitCode).toBe(0);
+    expect(focused.payload.synced).toMatchObject([{ key: "acme/profile-repo" }]);
+    expect(focused.payload.gists).toBeUndefined();
+    expect(requests.some(({ route }) => route === "/gists")).toBe(false);
 
     const listed = await cli(["gist", "list", ...flags], ctx);
     expect(listed.payload.result.map(({ id }: { id: string }) => id)).toEqual([
@@ -97,6 +123,24 @@ test("headless sync includes Gists for an empty repo selection, redacts details,
     expect((await cli(["gist", "delete", SECRET_ID, "--yes", ...flags], ctx)).payload.ok).toBe(
       true,
     );
+
+    mkdirSync(path.join(gistPath(fixture.root, PUBLIC_ID), ".git"));
+    await updateWorkspace(fixture.root, (config) => ({
+      config: { ...config, gists: [{ id: PUBLIC_ID }] },
+      result: undefined,
+    }));
+    const agentsPath = path.join(fixture.root, "AGENTS.md");
+    const applied = await cli(["instructions", "template", "node", "--dir", fixture.root], ctx);
+    expect(applied.exitCode).toBe(0);
+    expect(readFileSync(agentsPath, "utf8")).toContain("Instructions template: `node`");
+    expect(readFileSync(agentsPath, "utf8")).toContain(`(gists/${PUBLIC_ID}/)`);
+    const cleared = await cli(["instructions", "template", "--clear", "--dir", fixture.root], ctx);
+    expect(cleared.exitCode).toBe(0);
+    expect(readFileSync(agentsPath, "utf8")).not.toContain("Instructions template: `node`");
+    expect(readFileSync(agentsPath, "utf8")).toContain(`(gists/${PUBLIC_ID}/)`);
+    const exported = await cli(["instructions", "export", "--format", "agents", ...flags], ctx);
+    expect(exported.payload.ok).toBe(true);
+    expect(readFileSync(agentsPath, "utf8")).toContain(`(gists/${PUBLIC_ID}/)`);
   } finally {
     if (previous === undefined) delete process.env.REPOTRUCK_CONFIG_DIR;
     else process.env.REPOTRUCK_CONFIG_DIR = previous;
@@ -111,6 +155,8 @@ test("MCP sync respects scope and opt-out, performs direct Gist operations, and 
   await fixture.save();
   for (const id of [PUBLIC_ID, SECRET_ID])
     mkdirSync(gistPath(fixture.root, id), { recursive: true });
+  mkdirSync(path.join(fixture.root, ".repotruck", "gists", "legacy-gist"), { recursive: true });
+  mkdirSync(path.join(fixture.root, "gists", "example-repo"));
   const server = await createRepotruckMcpServer({
     env: fixture.env,
     cwd: fixture.root,
@@ -138,6 +184,16 @@ test("MCP sync respects scope and opt-out, performs direct Gist operations, and 
       errors: { checkout: 2 },
     });
     expect(result.text).not.toContain(SECRET_ID);
+    requests.length = 0;
+    const all = await call("repotruck_sync", { scope: "all" });
+    expect(all.isError).toBe(true);
+    expect(JSON.parse(all.text).gists).toEqual(JSON.parse(result.text).gists);
+    expect(requests.filter(({ route }) => route === "/gists")).toHaveLength(1);
+    expect(readFileSync(path.join(fixture.root, "AGENTS.md"), "utf8")).toContain(SECRET_ID);
+    const agentsTool = await call("repotruck_agents_md");
+    expect(agentsTool.isError).not.toBe(true);
+    expect(agentsTool.text).toContain("## Internal Projects");
+    expect(agentsTool.text).not.toContain(SECRET_ID);
 
     for (const args of [
       { includeGists: false },
@@ -168,9 +224,21 @@ test("MCP sync respects scope and opt-out, performs direct Gist operations, and 
     const missingConfirmation = await call("repotruck_gist_delete", { ref: SECRET_ID });
     expect(missingConfirmation.isError).toBe(true);
 
-    for (const uri of ["repotruck://inventory", "repotruck://agents-md", "repotruck://tree"]) {
+    const lockDir = path.join(fixture.root, ".repotruck", "gist-locks");
+    writeFileSync(path.join(lockDir, `gist-${SECRET_ID}.lock`), "fixture");
+    for (const uri of [
+      "repotruck://inventory",
+      "repotruck://agents-md",
+      `repotruck://agents-md/${encodeURIComponent(fixture.root)}`,
+      "repotruck://tree",
+    ]) {
       const resource = await client.readResource({ uri });
-      expect(JSON.stringify(resource)).not.toContain(SECRET_ID);
+      const body = JSON.stringify(resource);
+      expect(body).not.toContain(SECRET_ID);
+      if (uri.endsWith("/tree")) {
+        expect(body).not.toContain("legacy-gist");
+        expect(body).toContain("example-repo");
+      }
     }
     const deletion = await call("repotruck_gist_delete", { ref: SECRET_ID, confirm: "yes" });
     expect(JSON.parse(deletion.text).id).toBe(SECRET_ID);

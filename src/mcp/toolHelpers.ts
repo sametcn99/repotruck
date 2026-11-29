@@ -7,6 +7,8 @@ import { type CustomPreset, isPresetId, PRESET_IDS, type PresetRef } from "../pr
 import { AuthError } from "../services/auth.ts";
 import { firstErrorLine } from "../services/cloner.ts";
 import type { RepoInventoryEntry, RepotruckConfig } from "../services/config.ts";
+import { GIST_ID_PATTERN } from "../services/gistApi.ts";
+import { GIST_CHECKOUT_DIR, GIST_LOCK_DIR, LEGACY_GIST_CHECKOUT_DIR } from "../services/gistGit.ts";
 
 export { detachedSpawnImpl } from "../services/launcher.ts";
 
@@ -152,13 +154,18 @@ export function workspaceTreeText(root: string): Promise<string> {
     } catch {
       return ["(unreadable directory)"];
     }
+    const parent = path.relative(root, dir).split(path.sep).join("/").toLowerCase();
     const visible = entries
-      .filter(
-        (item) =>
-          item.name !== ".git" &&
-          item.name !== "node_modules" &&
-          !(dir === path.join(root, ".repotruck") && item.name === "gists"),
-      )
+      .filter((item) => {
+        const name = item.name.toLowerCase();
+        const relative = parent ? `${parent}/${name}` : name;
+        if (name === ".git" || name === "node_modules") return false;
+        if (relative === LEGACY_GIST_CHECKOUT_DIR || relative === GIST_LOCK_DIR) return false;
+        return (
+          parent !== GIST_CHECKOUT_DIR ||
+          (!GIST_ID_PATTERN.test(name) && !name.startsWith(".repotruck-"))
+        );
+      })
       .sort((a, b) => {
         if (a.isDirectory() !== b.isDirectory()) return a.isDirectory() ? -1 : 1;
         return a.name.localeCompare(b.name);

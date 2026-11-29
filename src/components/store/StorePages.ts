@@ -6,6 +6,7 @@ import { exportInstructionsFile } from "../../services/instructionExport.ts";
 import { readSettings, writeSettings } from "../../services/settings.ts";
 import { applyAgentsMdTemplate, clearAgentsMdTemplate } from "../../services/templates.ts";
 import { loadWorkspace } from "../../services/workspace.ts";
+import { workspaceGistIndex } from "../../services/workspaceRecovery.ts";
 import { tokenizeCommandLine } from "./lifecycleActions.ts";
 import { StoreDataPages } from "./StoreDataPages.ts";
 
@@ -242,7 +243,7 @@ export class StorePages extends StoreDataPages {
     const { pushStatus } = operation;
     try {
       try {
-        const input = await this.agentsMdInput(operation.root);
+        const input = await this.agentsMdInput(operation.root, format === "agents");
         if (!operation.current()) return;
         const result = await exportInstructionsFile(operation.root, input, format, outPath);
         pushStatus("DONE", "[instructions]", `exported ${format} -> ${result.targetPath}`);
@@ -258,14 +259,18 @@ export class StorePages extends StoreDataPages {
     }
   };
 
-  private async agentsMdInput(root = this.rootValue): Promise<GenerateAgentsMdInput> {
-    const config = this.localConfig ?? (await loadWorkspace(root));
+  private async agentsMdInput(
+    root = this.rootValue,
+    includeGists = false,
+  ): Promise<GenerateAgentsMdInput> {
+    const config = (!includeGists && this.localConfig) || (await loadWorkspace(root));
     return {
       preset: config.preset,
       lastSync: config.lastSync,
       repos: config.repos,
       ...(config.aliases !== undefined ? { aliases: config.aliases } : {}),
       ...(config.pinned !== undefined ? { pinned: config.pinned } : {}),
+      ...(includeGists ? { gists: workspaceGistIndex(root, config.gists) } : {}),
     };
   }
 

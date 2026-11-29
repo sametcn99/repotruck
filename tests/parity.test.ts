@@ -74,7 +74,6 @@ describe("registry structure", () => {
 
 describe("CLI ↔ registry parity (warning mode)", () => {
   test("every CLI command and flag has a registry entry", () => {
-    process.env.REPOTRUCK_NO_PARSE = "1";
     const cliCommands: { path: string; flags: string[] }[] = [];
     walkCommands(program as unknown as CommanderCommand, "", cliCommands);
     // Program-level options belong to the __globals__ entry.

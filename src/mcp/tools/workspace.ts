@@ -3,6 +3,7 @@ import path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { ResourceTemplate } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
+import { omitGistIndex } from "../../services/agentsMd.ts";
 import { CONFIG_FILENAME, readAgentsMd } from "../../services/config.ts";
 import { runDoctor } from "../../services/doctor.ts";
 import { listAliases } from "../../services/launcher.ts";
@@ -68,7 +69,7 @@ export function registerWorkspaceTools(server: McpServer, ctx: ToolContext): voi
     {
       title: "Read AGENTS.md",
       description:
-        "Return the raw AGENTS.md workspace map for a workspace: workspace metadata, every repository with its relative path, agent rules, and the preserved custom instructions block. Read this to understand the workspace before working in it.",
+        "Read the AGENTS.md workspace map, including workspace metadata, repositories with relative paths, agent rules, and custom instructions. Use repotruck_gist_list for Gist inventory.",
       annotations: { readOnlyHint: true, idempotentHint: true },
       inputSchema: z.object({ root: rootParam }),
     },
@@ -81,7 +82,7 @@ export function registerWorkspaceTools(server: McpServer, ctx: ToolContext): voi
             `no AGENTS.md found at ${root} — is it a repotruck workspace? Create it with repotruck_sync or repotruck_clone first.`,
           );
         }
-        return okText(content);
+        return okText(omitGistIndex(content));
       }),
   );
 
@@ -173,7 +174,7 @@ export function registerWorkspaceResources(server: McpServer, ctx: ToolContext):
         );
       }
       return {
-        contents: [{ uri: uri.href, mimeType: "text/markdown", text: content }],
+        contents: [{ uri: uri.href, mimeType: "text/markdown", text: omitGistIndex(content) }],
       };
     },
   );
@@ -232,15 +233,18 @@ export function registerWorkspaceResources(server: McpServer, ctx: ToolContext):
         "The AGENTS.md workspace map of a specific workspace, addressed by its URL-encoded absolute root path — use this instead of repotruck://agents-md when multiple workspaces are registered.",
       mimeType: "text/markdown",
     },
-    async (uri, extra) => {
-      const root = path.resolve(
-        decodeURIComponent(String((extra.params as unknown as Record<string, unknown>).root ?? "")),
-      );
+    async (uri, { root: encodedRoot }) => {
+      const root = path.resolve(decodeURIComponent(String(encodedRoot)));
+      if (!(await isRegisteredWorkspace(root, env))) {
+        throw new Error(`not a repotruck workspace: ${root}`);
+      }
       const content = await readAgentsMd(root);
       if (content === null) {
         throw new Error(`no AGENTS.md found at ${root} — is it a repotruck workspace?`);
       }
-      return { contents: [{ uri: uri.href, mimeType: "text/markdown", text: content }] };
+      return {
+        contents: [{ uri: uri.href, mimeType: "text/markdown", text: omitGistIndex(content) }],
+      };
     },
   );
 

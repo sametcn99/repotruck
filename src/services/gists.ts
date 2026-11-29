@@ -9,9 +9,10 @@ import {
   gistId,
   gistSummary,
 } from "./gistApi.ts";
-import { GistGit, type GistLocalState, gistPath } from "./gistGit.ts";
+import { GistGit, type GistLocalState } from "./gistGit.ts";
 import { loadWorkspace, updateWorkspace } from "./workspace.ts";
 import { withWorkspaceLock } from "./workspaceLock.ts";
+import { prepareAgentsUpdate, regenerateWorkspaceMap } from "./workspaceRecovery.ts";
 
 export interface GistSession {
   gists?: Pick<GistApi, "list" | "get" | "create" | "edit" | "delete">;
@@ -77,23 +78,34 @@ export class GistService {
     return (config.gists ?? []).map(({ id }) => id);
   }
 
-  private async track(ids: readonly string[]): Promise<void> {
-    if (ids.length === 0) return;
+  private async track(
+    ids: readonly string[],
+    failedCheckouts: readonly string[] = [],
+  ): Promise<void> {
+    if (ids.length === 0 && failedCheckouts.length === 0) return;
     const { root, env } = this.options;
-    const known = new Set(await this.tracked());
-    if (ids.every((id) => known.has(id))) return;
-    await updateWorkspace(
-      root,
-      (config) => ({
-        config: {
-          ...config,
-          gists: [...new Set([...(config.gists ?? []).map(({ id }) => id), ...ids])].map((id) => ({
-            id,
-          })),
-        },
-        result: undefined,
-      }),
-      env,
+    await withWorkspaceLock(
+      async () => {
+        const config = await loadWorkspace(root, undefined, env);
+        const tracked = new Set(config.gists?.map(({ id }) => id));
+        if (ids.every((id) => tracked.has(id))) {
+          // A legacy checkout can move before Git reports a dirty tree or a fetch failure.
+          if (ids.length > 0 || failedCheckouts.some((id) => tracked.has(id))) {
+            await prepareAgentsUpdate(root);
+            await regenerateWorkspaceMap(root, config);
+          }
+          return;
+        }
+        await updateWorkspace(
+          root,
+          (current) => ({
+            config: { ...current, gists: [...new Set([...tracked, ...ids])].map((id) => ({ id })) },
+            result: undefined,
+          }),
+          env,
+        );
+      },
+      { env },
     );
   }
 
@@ -157,7 +169,10 @@ export class GistService {
         }),
       ),
     );
-    await this.track(results.flatMap((item) => (item.action ? [item.id] : [])));
+    await this.track(
+      results.flatMap((item) => (item.action ? [item.id] : [])),
+      results.flatMap((item) => (item.stage === "checkout" ? [item.id] : [])),
+    );
     return results;
   }
 
@@ -211,7 +226,7 @@ export class GistService {
     if (!confirm) throw new Error("Confirm permanent deletion from GitHub");
     return this.mutate(ref, async (gist) => {
       const localPath = (await this.tracked()).includes(gist.id)
-        ? gistPath(this.options.root, gist.id)
+        ? this.git.checkoutPath(gist.id)
         : null;
       await this.api().delete(gist.id);
       return { id: gist.id, localPath };
