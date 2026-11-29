@@ -8,7 +8,7 @@ import { Store, type StoreDeps } from "../src/components/store.ts";
 import type { RepoInfo } from "../src/services/github.ts";
 import { readSettings } from "../src/services/settings.ts";
 import { listWorkspaces } from "../src/services/workspaceRegistry.ts";
-import { testRender, waitForDashboardReady } from "./helpers/render.tsx";
+import { settleRender, testRender, waitForDashboardReady } from "./helpers/render.tsx";
 
 type RendererSetup = Awaited<ReturnType<typeof testRender>>;
 
@@ -527,26 +527,50 @@ describe("dashboard render smoke", () => {
       ...drive.deps,
       listWorkspacesFn: undefined,
     });
+    const openWorkspacePicker = store.openWorkspacePicker;
+    const submitWorkspaceAdd = store.submitWorkspaceAdd;
+    const submitRoot = store.submitRoot;
+    let opening: Promise<void> | undefined;
+    let adding: Promise<void> | undefined;
+    let saving: Promise<boolean> | undefined;
+    store.openWorkspacePicker = () => (opening = openWorkspacePicker());
+    store.submitWorkspaceAdd = (input) => (adding = submitWorkspaceAdd(input));
+    store.submitRoot = (input) => (saving = submitRoot(input));
+    const openPicker = () =>
+      settleRender(setup, async () => {
+        opening = undefined;
+        setup.mockInput.pressKey("w");
+        expect(opening).toBeDefined();
+        await opening;
+      });
     try {
-      setup.mockInput.pressKey("w");
-      await settle(setup);
+      await openPicker();
       setup.mockInput.pressKey("n");
-      await settle(setup);
+      await settleRender(setup);
       expect(norm(setup.captureCharFrame())).toContain("New workspace");
-      await setup.mockInput.typeText(added);
-      setup.mockInput.pressEnter();
-      await settle(setup);
+      await settleRender(setup, async () => {
+        await setup.mockInput.typeText(added);
+        setup.mockInput.pressEnter();
+        expect(adding).toBeDefined();
+        await adding;
+      });
       expect(store.getSnapshot().root).toBe(added);
+      expect(store.getSnapshot().phase).toBe("ready");
       const registeredPath = (realpathSync.native ?? realpathSync)(added);
       expect((await listWorkspaces()).map((workspace) => workspace.path)).toContain(registeredPath);
       expect((await readSettings()).defaultRoot).toBeUndefined();
 
-      setup.mockInput.pressKey("w");
-      await settle(setup);
-      setup.mockInput.pressKey("d");
-      await settle(setup);
+      await openPicker();
+      await settleRender(setup, async () => {
+        setup.mockInput.pressKey("d");
+        expect(saving).toBeDefined();
+        expect(await saving).toBe(true);
+      });
       expect((await readSettings()).defaultRoot).toBe(registeredPath);
     } finally {
+      await settleRender(setup, async () => {
+        await Promise.allSettled([opening, adding, saving]);
+      });
       await setup.dispose();
     }
   });

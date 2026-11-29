@@ -503,13 +503,19 @@ describe("t01 view layer — dashboard render", () => {
       key: string,
       type: NonNullable<ReturnType<Store["getSnapshot"]>["modal"]>["type"],
     ) => {
-      setup.mockInput.pressKey(key);
-      await settle(setup);
+      await settleRender(setup, async () => {
+        setup.mockInput.pressKey(key);
+      });
       expect(store.getSnapshot().modal?.type).toBe(type);
     };
     const close = async () => {
-      setup.mockInput.pressEscape();
-      await settle(setup);
+      await settleRender(setup, async () => {
+        setup.mockInput.pressEscape();
+      });
+      const deadline = performance.now() + 750;
+      while (store.getSnapshot().modal !== null && performance.now() < deadline) {
+        await settle(setup);
+      }
       expect(store.getSnapshot().modal).toBeNull();
     };
     try {

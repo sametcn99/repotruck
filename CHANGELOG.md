@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Tests and documentation
 
 - Exercise concurrent Gist migration, dirty checkouts, destination conflicts, linked worktrees, and workspace map recovery with local Git repositories. Cover CLI and MCP sync scopes, index regeneration, and privacy.
-- Verify the terminal loading animation and the transition to offline mode during delayed authentication.
+- Verify the terminal loading animation and offline fallback during delayed authentication. Wait for workspace registration and default-root changes before checking the resulting terminal state.
 - Refresh the README and website screenshot galleries with Gist browsing, details, creation, and editing.
 
 ## [1.0.7] - 2026-11-27
