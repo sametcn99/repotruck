@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.8] - 2026-11-29
+
+### Added
+
+- The generated workspace `AGENTS.md` links to tracked Gist checkouts. The index refreshes when Gists are cloned or moved and is added to existing workspace maps on regeneration.
+
+### Fixed
+
+- Store GitHub Gists in `gists/<id>/` at the workspace root. The next Gist sync moves existing checkouts from `.repotruck/gists/<id>/` with their Git history and uncommitted changes. If a destination already exists, Repotruck preserves both paths and reports the conflict.
+- Recover interrupted Gist index updates on the next workspace load. Repository scans skip Gist checkouts, and general MCP workspace resources omit the generated Gist index and checkout identifiers.
+
+### Tests and documentation
+
+- Exercise concurrent Gist migration, dirty checkouts, destination conflicts, linked worktrees, and workspace map recovery with local Git repositories. Cover CLI and MCP sync scopes, index regeneration, and privacy.
+- Refresh the README and website screenshot galleries with Gist browsing, details, creation, and editing.
+
 ## [1.0.7] - 2026-11-27
 
 ### Added
