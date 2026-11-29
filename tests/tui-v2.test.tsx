@@ -14,7 +14,7 @@ import { activateTheme } from "../src/components/theme.ts";
 import { repoRowLabel } from "../src/components/windowing.ts";
 import type { DoctorCheck } from "../src/services/doctor.ts";
 import type { RepoInfo } from "../src/services/github.ts";
-import { testRender } from "./helpers/render.tsx";
+import { settleRender, testRender, waitForDashboardReady } from "./helpers/render.tsx";
 
 type RendererSetup = Awaited<ReturnType<typeof testRender>>;
 
@@ -396,8 +396,10 @@ describe("TUI v2 Store & Cockpit capabilities", () => {
   test("Offline fallback screen (o) and CreateModal step-1 immediate name validation (B7)", async () => {
     process.env.REPOTRUCK_CONFIG_DIR = tempDir("rt-v2-err-cfg-");
     const root = makeWorkspace("rt-v2-err-ws-");
+    const auth = Promise.withResolvers<void>();
     const store = new Store(root, {
       auth: async () => {
+        await auth.promise;
         throw new Error("no GitHub token");
       },
       updater: async () => ({
@@ -417,10 +419,19 @@ describe("TUI v2 Store & Cockpit capabilities", () => {
       { width: 120, height: 28, exitOnCtrlC: false },
     );
     try {
-      for (let i = 0; i < 30 && store.getSnapshot().phase === "loading"; i += 1) {
-        await new Promise((r) => setTimeout(r, 25));
-      }
-      await settle(setup);
+      await settleRender(setup);
+      expect(store.getSnapshot().phase).toBe("loading");
+      const firstFrame = setup.captureCharFrame();
+      expect(firstFrame).toContain("Loading workspace");
+      await settleRender(setup);
+      await settleRender(setup);
+      await settleRender(setup);
+      expect(store.getSnapshot().phase).toBe("loading");
+      const animatedFrame = setup.captureCharFrame();
+      expect(animatedFrame).toContain("Loading workspace");
+      expect(animatedFrame).not.toBe(firstFrame);
+      await settleRender(setup, async () => auth.resolve());
+      await waitForDashboardReady(setup, store);
       expect(store.getSnapshot().phase).toBe("ready");
       expect(store.getSnapshot().offline).toBe(true);
       expect(store.getSnapshot().repos.length).toBe(2);
@@ -470,6 +481,7 @@ describe("TUI v2 Store & Cockpit capabilities", () => {
       await settle(setup);
       expect(store.getSnapshot().view).toBe("cockpit");
     } finally {
+      auth.resolve();
       await setup.dispose();
     }
   }, 20_000);
