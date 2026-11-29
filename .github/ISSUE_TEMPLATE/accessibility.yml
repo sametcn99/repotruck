@@ -1,0 +1,28 @@
+name: Accessibility barrier
+description: Report a barrier in the terminal dashboard, CLI, or website.
+labels:
+  - accessibility
+body:
+  - type: markdown
+    attributes:
+      value: Share the technical details you are comfortable posting publicly. Remove tokens, secret Gist links, and private workspace details from logs or screenshots.
+  - type: textarea
+    id: barrier
+    attributes:
+      label: What did you try to do?
+      description: Describe the task, the keys or steps you used, and what made it difficult or impossible to finish.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Where did this happen?
+      description: Include the Repotruck version or page URL and the operating system, terminal, or browser. Add an assistive technology name and version if relevant.
+      placeholder: "Dashboard 1.0.8 on macOS in Terminal, using VoiceOver"
+    validations:
+      required: true
+  - type: textarea
+    id: improvement
+    attributes:
+      label: What would help?
+      description: Share the behavior you expected, a workaround, or a suggestion.

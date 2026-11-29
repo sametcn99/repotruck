@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and setup help
+    url: https://github.com/sametcn99/repotruck/discussions
+    about: Ask for help or share your workflow in GitHub Discussions.
+  - name: Private security report
+    url: https://github.com/sametcn99/repotruck/security/advisories/new
+    about: Report a suspected vulnerability privately to the maintainers.

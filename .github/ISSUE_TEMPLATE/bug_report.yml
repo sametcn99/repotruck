@@ -1,0 +1,58 @@
+name: Bug report
+description: Report a reproducible problem with Repotruck.
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues before reporting a new bug. Use the [private security form](https://github.com/sametcn99/repotruck/security/advisories/new) for suspected vulnerabilities. Remove tokens, secret Gist links, and private repository details from anything you share here.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where did it happen?
+      options:
+        - Terminal dashboard
+        - Headless CLI
+        - MCP server
+        - Installation or update
+        - Website or documentation
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Repotruck version
+      description: Share the output of `repotruck --version`, the version you tried to install, or the source commit.
+      placeholder: "1.0.8 via npm"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Include your operating system and architecture. Add the relevant terminal, shell, Node.js or Bun version, MCP client, or browser.
+      placeholder: "Windows 11 x64, PowerShell 7, Windows Terminal"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the command or key sequence and any relevant workspace preset or settings. A small sample workspace helps.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include the relevant error message, command output, or screenshot.
+    validations:
+      required: true

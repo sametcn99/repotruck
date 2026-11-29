@@ -2,6 +2,8 @@
 
 Thank you for your interest in contributing to repotruck! We welcome contributions, bug reports, and suggestions from everyone.
 
+Use the [issue forms](https://github.com/sametcn99/repotruck/issues/new/choose) for bugs, feature requests, and accessibility barriers. Ask setup and usage questions in [Discussions](https://github.com/sametcn99/repotruck/discussions). Follow the [Code of Conduct](CODE_OF_CONDUCT.md) when participating, and report suspected vulnerabilities privately as described in the [security policy](SECURITY.md).
+
 ## Development Environment Requirements
 
 - **Bun**: `>= 1.2` (primary runtime and package manager)
