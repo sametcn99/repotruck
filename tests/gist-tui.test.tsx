@@ -26,6 +26,13 @@ test("Gists keyboard workflow edits and creates multiline files, opens local cop
       },
     }),
   );
+  const dashboardReads: Promise<void>[] = [];
+  const refreshDashboardLocal = store.refreshDashboardLocal;
+  store.refreshDashboardLocal = () => {
+    const read = refreshDashboardLocal();
+    dashboardReads.push(read);
+    return read;
+  };
   let setup: Awaited<ReturnType<typeof testRender>> | undefined;
   const directory = gistPath(fixture.root, SECRET_ID);
   try {
@@ -131,8 +138,10 @@ test("Gists keyboard workflow edits and creates multiline files, opens local cop
     expect(store.getSnapshot().view).toBe("home");
     expect(items.has(PUBLIC_ID)).toBe(true);
   } finally {
-    setup?.renderer.destroy();
+    await setup?.dispose();
     store.dispose();
+    // Returning to Dashboard starts Git probes that can hold fixture directories open.
+    await Promise.all(dashboardReads);
     if (previous === undefined) delete process.env.REPOTRUCK_CONFIG_DIR;
     else process.env.REPOTRUCK_CONFIG_DIR = previous;
     fixture.cleanup();

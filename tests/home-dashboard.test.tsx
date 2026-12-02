@@ -13,6 +13,7 @@ import { settleRender, testRender } from "./helpers/render.tsx";
 const local = "a".repeat(32);
 const remote = "b".repeat(32);
 const tracked = "c".repeat(32);
+const remoteGistDescription = "Account-only Gist fixture";
 
 function checkout(dir: string, origin: string) {
   mkdirSync(dir, { recursive: true });
@@ -45,7 +46,7 @@ test("first view reports actionable workspace and Gist counts and shares Give st
             owner: "acme",
             public: false,
             files: [],
-            description: "private",
+            description: remoteGistDescription,
             updatedAt: null,
             url: `https://gist.github.com/${remote}`,
           },
@@ -153,9 +154,9 @@ test("first view reports actionable workspace and Gist counts and shares Give st
       }
       await settleRender(ui, async () => store.openDashboardGists("local-untracked"));
       await waitForText(local);
-      expect(ui.captureCharFrame()).not.toContain("private");
+      expect(ui.captureCharFrame()).not.toContain(remoteGistDescription);
       await settleRender(ui, async () => store.openDashboardGists("account-untracked"));
-      await waitForText("private");
+      await waitForText(remoteGistDescription);
       expect(ui.captureCharFrame()).not.toContain(local);
 
       store.setView("about");

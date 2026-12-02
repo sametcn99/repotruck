@@ -136,6 +136,9 @@ describe("loadCustomApps", () => {
 describe("detectApps", () => {
   test("includes builtins found on PATH and misses the rest", async () => {
     const apps = await detectApps({
+      platform: "win32",
+      env: {},
+      interactive: false,
       whichImpl: async (command) =>
         command === "code" || command === "cursor" ? `C:\\bin\\${command}.cmd` : null,
       customApps: [],
@@ -149,6 +152,9 @@ describe("detectApps", () => {
       { name: "marker", command: "node", args: ["-e", "ok"] },
     ];
     const apps = await detectApps({
+      platform: "win32",
+      env: {},
+      interactive: false,
       whichImpl: async () => null,
       customApps: custom,
     });
