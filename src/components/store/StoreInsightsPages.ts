@@ -11,9 +11,9 @@ import {
 import { loadWorkspace } from "../../services/workspace.ts";
 import { listRepoWorktrees } from "../../services/worktree.ts";
 import { loadWorkspaceHealthData } from "./gitHealth.ts";
-import { StoreAbout } from "./StoreAbout.ts";
+import { StoreHome } from "./StoreHome.ts";
 
-export class StoreInsightsPages extends StoreAbout {
+export class StoreInsightsPages extends StoreHome {
   // ---- Changelog (t17) -------------------------------------------------------------
   generateChangelog = async (options: {
     since?: string;
@@ -61,7 +61,7 @@ export class StoreInsightsPages extends StoreAbout {
           pushStatus(
             "DONE",
             "[scan]",
-            `scanned ${result.allDiscovered.length} repositories (${result.tracked.length} tracked, ${result.unregistered.length} unregistered)`,
+            `scanned ${result.allDiscovered.length} ${result.allDiscovered.length === 1 ? "repository" : "repositories"} (${result.tracked.length} tracked, ${result.unregistered.length} unregistered)`,
           );
           return;
         }

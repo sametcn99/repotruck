@@ -1,5 +1,6 @@
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { useState, useSyncExternalStore } from "react";
+import type { AppEntry, LaunchCategory } from "../services/launcher.ts";
 import { ModalShell, SelectList } from "./ModalShell.tsx";
 import type { Store, StoreSnapshot } from "./store.ts";
 import { theme } from "./theme.ts";
@@ -17,7 +18,16 @@ export function OpenModal({
   const [cursor, setCursor] = useState(0);
   const modal = snapshot.modal;
   const apps = modal !== null && modal.type === "open" ? modal.apps : null;
-  const list = apps ?? [];
+  const groups: readonly LaunchCategory[] = [
+    "System",
+    "Editors & IDEs",
+    "Agents",
+    "Git clients",
+    "Custom",
+  ];
+  const list = groups.flatMap((group) =>
+    (apps ?? []).filter((app) => (app.category ?? "Custom") === group),
+  );
   const boundedCursor = Math.min(cursor, Math.max(0, list.length - 1));
   const current = list[boundedCursor];
   const viewportRows = Math.max(2, height - 15);
@@ -26,8 +36,9 @@ export function OpenModal({
   const dimFg = theme.dim();
   const accentColor = theme.launcher();
 
-  const launchApp = (appName: string) => {
-    void onSuspendAndRun(() => store.runOpenApp(appName));
+  const launchApp = (app: AppEntry) => {
+    if (app.interaction === "desktop") void store.runOpenApp(app.name, true);
+    else void onSuspendAndRun(() => store.runOpenApp(app.name));
   };
 
   useKeyboard((key) => {
@@ -37,7 +48,7 @@ export function OpenModal({
     } else if (key.name === "down") {
       setCursor(Math.min(list.length - 1, boundedCursor + 1));
     } else if (key.name === "return" && current !== undefined) {
-      launchApp(current.name);
+      launchApp(current);
     }
   });
 
@@ -45,12 +56,12 @@ export function OpenModal({
     <ModalShell
       store={store}
       title="Open in app"
-      hint="Up/Down choose · Enter launch (dashboard resumes after) · Escape cancels"
+      hint="Up/Down choose · Enter open · Escape cancels"
       borderColor={accentColor}
       gap={0}
       onMouseScroll={(e) => {
         const isUp = e.scroll?.direction === "up" || e.button === 4;
-        setCursor((c) => Math.min(list.length - 1, Math.max(0, c + (isUp ? -1 : 1))));
+        setCursor((c) => Math.min(Math.max(0, list.length - 1), Math.max(0, c + (isUp ? -1 : 1))));
       }}
     >
       <text
@@ -65,9 +76,9 @@ export function OpenModal({
         items={visibleApps}
         cursor={boundedCursor - window.start}
         keyOf={(app) => app.name}
-        labelOf={(app) => app.name}
+        labelOf={(app) => `${app.category ?? "Custom"} · ${app.label ?? app.name}`}
         onSelect={(_app, index) => setCursor(window.start + index)}
-        onActivate={(app) => launchApp(app.name)}
+        onActivate={launchApp}
       />
       <box
         flexDirection="row"
@@ -80,7 +91,7 @@ export function OpenModal({
           fg={current !== undefined ? theme.success() : dimFg}
           onMouseDown={(e) => {
             e.stopPropagation();
-            if (current !== undefined) launchApp(current.name);
+            if (current !== undefined) launchApp(current);
           }}
         >
           {"[ Open ]"}

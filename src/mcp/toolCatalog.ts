@@ -189,7 +189,7 @@ export const MCP_TOOL_CATALOG: readonly McpToolDoc[] = [
     name: "repotruck_open",
     title: "Open repository in an app",
     description:
-      "Launch an application (vscode, cursor, claude, codex, gemini, aider, a custom apps.json entry, or any PATH executable) with its working directory set to a tracked repository, exactly like `repotruck open`. The app is started detached from the MCP server; the tool returns as soon as the process is launched. Resolve the repository first with repotruck_resolve_repo if you only know part of its name.",
+      "Launch an application or system target (file-manager, terminal, an editor, an agent, a Git client, a custom apps.json entry, or a PATH executable) with its working directory set to a tracked repository, exactly like `repotruck open`. The app is started detached from the MCP server; the tool returns as soon as the process is launched. Resolve the repository first with repotruck_resolve_repo if you only know part of its name.",
   },
   {
     name: "repotruck_alias_set",

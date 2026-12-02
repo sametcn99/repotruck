@@ -16,6 +16,7 @@ import type { CodeSearchMatch, CodeSearchResult } from "../src/services/codeSear
 import { gistPath } from "../src/services/gistGit.ts";
 import type { RepoInfo } from "../src/services/github.ts";
 import type { RepoStatusLine } from "../src/services/lifecycle.ts";
+import { workspaceTrashDir } from "../src/services/lifecycle.ts";
 import type { RunInReposResult } from "../src/services/runner.ts";
 import { readVersion } from "../src/services/version.ts";
 import { gistApiFixture, gistPayload, PUBLIC_ID, SECRET_ID } from "../tests/helpers/gists.ts";
@@ -211,7 +212,7 @@ export function buildFixtureWorkspace(): string {
   }
 
   // Soft-deleted entries for the Trash page (with realistic sizes).
-  const trash = path.join(root, ".repotruck", "trash");
+  const trash = workspaceTrashDir(root);
   const filler = "x".repeat(1024);
   for (const entry of [
     { dir: `${USER}-old-notes-1763000000000`, file: "notes.md", kb: 4 },

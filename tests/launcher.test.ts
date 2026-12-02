@@ -83,9 +83,22 @@ function configWith(
 }
 
 describe("builtin registry", () => {
-  test("contains the six builtin apps with their commands", () => {
+  test("keeps the established launchers and includes new editors, agents and Git clients", () => {
     const names = BUILTIN_APPS.map((app) => app.name);
-    expect(names).toEqual(["claude", "codex", "gemini", "aider", "vscode", "cursor"]);
+    expect(names.slice(0, 6)).toEqual(["claude", "codex", "gemini", "aider", "vscode", "cursor"]);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        "vscode-insiders",
+        "zed",
+        "neovim",
+        "idea",
+        "opencode",
+        "copilot",
+        "github-desktop",
+        "gitkraken",
+      ]),
+    );
     expect(BUILTIN_APPS.find((app) => app.name === "vscode")!.command).toBe("code");
   });
 });

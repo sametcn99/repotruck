@@ -181,10 +181,10 @@ describe("storage concurrency and recovery", () => {
       ),
     ).rejects.toThrow("inventory saved");
     expect((await readWorkspaceConfig(f.root, f.env))?.repos).toEqual([]);
-    expect(existsSync(agentsRecoveryPath(f.root))).toBe(true);
+    expect(existsSync(agentsRecoveryPath(f.root, f.env))).toBe(true);
     await loadWorkspace(f.root, undefined, f.env);
     expect(readFileSync(path.join(f.root, "AGENTS.md"), "utf8")).toContain("Total repositories: 0");
-    expect(existsSync(agentsRecoveryPath(f.root))).toBe(false);
+    expect(existsSync(agentsRecoveryPath(f.root, f.env))).toBe(false);
   });
 
   test("[E27] cache detects a same-size, same-mtime replacement by a real second process", async () => {
@@ -236,7 +236,7 @@ describe("storage concurrency and recovery", () => {
   test("[E30] alias queued behind snapshot restore is preserved with a consistent map", async () => {
     const f = fixture();
     await f.save();
-    const snapshot = await writeWorkspaceSnapshot(f.root, f.config);
+    const snapshot = await writeWorkspaceSnapshot(f.root, f.config, { env: f.env });
     let worker: ReturnType<typeof child>;
     await withWorkspaceLock(
       async () => {
@@ -263,8 +263,8 @@ describe("storage concurrency and recovery", () => {
     { key: "acme/api", from: "a", to: "b", status: "unknown" },
   ])("[E31] malformed nested journal is rejected before any movement", (move) => {
     const f = fixture();
-    mkdirSync(path.join(f.root, ".repotruck"), { recursive: true });
-    const file = reorganizeJournalPath(f.root);
+    const file = reorganizeJournalPath(f.root, f.env);
+    mkdirSync(path.dirname(file), { recursive: true });
     const bytes = JSON.stringify({
       version: 1,
       preset: "flat",
@@ -272,21 +272,21 @@ describe("storage concurrency and recovery", () => {
       moves: [move],
     });
     writeFileSync(file, bytes);
-    expect(() => readReorganizeJournal(f.root)).toThrow("corrupt reorganize journal");
+    expect(() => readReorganizeJournal(f.root, f.env)).toThrow("corrupt reorganize journal");
     expect(readFileSync(file, "utf8")).toBe(bytes);
     expect(readFileSync(path.join(f.repoDir, "sentinel.txt"), "utf8")).toBe("user data\n");
   });
   test("[E31] resume refuses an unknown custom preset without changing evidence or files", async () => {
     const f = fixture();
     await f.save();
-    mkdirSync(path.join(f.root, ".repotruck"), { recursive: true });
-    const file = reorganizeJournalPath(f.root),
+    const file = reorganizeJournalPath(f.root, f.env),
       bytes = JSON.stringify({
         version: 1,
         preset: "missing-custom-preset",
         timestamp: new Date().toISOString(),
         moves: [{ key: "acme/api", from: "acme/source/api", to: "other/api", status: "pending" }],
       });
+    mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, bytes);
     await expect(reorganizeWorkspace(f.root, "flat", { resume: true, env: f.env })).rejects.toThrow(
       "unknown preset",

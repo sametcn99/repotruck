@@ -80,6 +80,14 @@ export function DashboardFooter({
       { label: "[:] Commands", activate: () => store.openOmnibar("commands") },
       quit,
     ];
+  } else if (snapshot.view === "home") {
+    items = [
+      help,
+      { label: "[Tab] Move · [Enter] Open" },
+      { label: "[v k] Cockpit", activate: () => store.setView("cockpit") },
+      { label: "[r] Refresh", activate: store.refreshDashboard },
+      quit,
+    ];
   } else {
     items = [
       help,

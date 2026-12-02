@@ -143,14 +143,16 @@ export class StoreModals extends StorePages {
     }
   };
 
-  runOpenApp = async (appName: string): Promise<number> => {
+  runOpenApp = async (appName: string, desktop = false): Promise<number> => {
     if (this.state.modal?.type !== "open") return 1;
     const root = this.rootValue,
       key = this.state.modal.key;
     this.closeModal();
     const res = await performRunOpenApp(root, key, appName, this.deps);
     if (root !== this.rootValue) return res.code;
-    if (res.error !== undefined) this.set({ modalError: res.error });
+    if (res.error !== undefined || (desktop && res.code !== 0)) {
+      this.pushStatus("FAILED", "[open]", res.error ?? `${appName} exited with code ${res.code}`);
+    }
     return res.code;
   };
 

@@ -221,10 +221,12 @@ describe("production process launch paths", () => {
       const ptyEvidence = JSON.parse(stdout) as {
         pty: string;
         resumeCycles: number;
+        fallbackShell: string;
         undo: { restored: string; removedMovedPath: string; alias: string };
       };
       expect(ptyEvidence.pty).toBe("passed");
       expect(ptyEvidence.resumeCycles).toBe(2);
+      expect(ptyEvidence.fallbackShell).toBe(f.repoDir);
       expect(ptyEvidence.undo).toEqual({
         restored: f.repoDir,
         removedMovedPath: movedRepoDir,

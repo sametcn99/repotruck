@@ -23,7 +23,7 @@ import {
 } from "../../services/workspaceRegistry.ts";
 import { activeThemeName } from "../theme.ts";
 import { performWorkspaceMaintenanceAction } from "./lifecycleActions.ts";
-import type { RepoLocalHealth, StoreDeps, StoreSnapshot } from "./types.ts";
+import type { DashboardData, RepoLocalHealth, StoreDeps, StoreSnapshot } from "./types.ts";
 
 export type ResolvedStoreDeps = Required<Omit<StoreDeps, "spawnImpl">> &
   Pick<StoreDeps, "spawnImpl">;
@@ -68,6 +68,16 @@ export function buildStoreDeps(deps: StoreDeps = {}): ResolvedStoreDeps {
   };
 }
 
+export function emptyDashboard(): DashboardData {
+  return {
+    localRepos: null,
+    localGists: null,
+    accountGists: null,
+    reorganize: null,
+    backups: null,
+  };
+}
+
 export function buildInitialSnapshot(root: string): StoreSnapshot {
   return {
     phase: "loading",
@@ -85,6 +95,10 @@ export function buildInitialSnapshot(root: string): StoreSnapshot {
     filters: { active: true, forks: true, archived: true },
     healthFilter: "all",
     localHealth: new Map<string, RepoLocalHealth>(),
+    gitHealthLoading: false,
+    dashboardInventory: null,
+    dashboard: emptyDashboard(),
+    gistFilter: "all",
     pinnedCount: 0,
     sortKey: "default",
     sortDescending: false,
@@ -118,7 +132,7 @@ export function buildInitialSnapshot(root: string): StoreSnapshot {
     focus: "list",
     navFocused: false,
     navCursor: 0,
-    view: "cockpit",
+    view: "home",
     modal: null,
     dialog: null,
     contextMenu: null,

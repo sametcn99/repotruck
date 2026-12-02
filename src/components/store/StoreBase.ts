@@ -394,13 +394,27 @@ export abstract class StoreBase {
   ): void {
     const gen = ++this.healthGen;
     const root = this.rootValue;
-    void hydrateAsyncGitHealth(root, config, fastMap, () => gen !== this.healthGen)
+    if (config.repos.length === 0) {
+      this.set({ gitHealthLoading: false });
+      return;
+    }
+    this.set({ gitHealthLoading: true });
+    void hydrateAsyncGitHealth(
+      root,
+      config,
+      fastMap,
+      () => gen !== this.healthGen || root !== this.rootValue,
+    )
       .then((hydrated) => {
         if (hydrated !== null && gen === this.healthGen && root === this.rootValue) {
-          this.recomputeVisible({ localHealth: hydrated });
+          this.recomputeVisible({ localHealth: hydrated, gitHealthLoading: false });
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (gen === this.healthGen && root === this.rootValue && this.state.gitHealthLoading)
+          this.set({ gitHealthLoading: false });
+      });
   }
 
   refreshDetailLocal = async (key: string): Promise<void> => {
@@ -494,6 +508,7 @@ export abstract class StoreBase {
       const fast = buildFastLocalHealthMap(root, config);
       this.recomputeVisible({
         localHealth: fast.map,
+        dashboardInventory: new Set(config.gists?.map(({ id }) => id)).size,
         pinnedCount: fast.pinnedCount,
         lastSync: config.lastSync,
         preset: config.preset,

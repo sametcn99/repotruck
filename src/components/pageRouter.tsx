@@ -109,6 +109,7 @@ export function renderPage(
           key={JSON.stringify([
             store.getSnapshot().root,
             store.getSnapshot().userLogin,
+            store.getSnapshot().gistFilter,
             store.hasGistSession(),
           ])}
           store={store}

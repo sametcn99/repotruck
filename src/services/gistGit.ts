@@ -1,17 +1,23 @@
-import { existsSync, mkdirSync, renameSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { cloneOrUpdate, firstErrorLine, gitWithTokenAuth } from "./cloner.ts";
+import type { EnvLike } from "./config.ts";
 import { gistId } from "./gistApi.ts";
+import { moveDir } from "./moveDir.ts";
 import { sameDirectoryIdentity } from "./reorganizeRecovery.ts";
 import { withWorkspaceLock } from "./workspaceLock.ts";
 import { workspacePath } from "./workspacePaths.ts";
+import {
+  cleanLegacyWorkspaceState,
+  legacyStatePath,
+  workspaceStatePath,
+} from "./workspaceState.ts";
 import { inspectGitDotEntry, repositoryMoveProblem } from "./worktree.ts";
 
 type Git = ReturnType<typeof gitWithTokenAuth>;
 export type GistLocalState = "missing" | "clean" | "dirty" | "invalid";
 export const GIST_CHECKOUT_DIR = "gists";
 export const LEGACY_GIST_CHECKOUT_DIR = `.repotruck/${GIST_CHECKOUT_DIR}`;
-export const GIST_LOCK_DIR = ".repotruck/gist-locks";
 
 export function gistPath(root: string, id: string): string {
   const directory = workspacePath(root, `${GIST_CHECKOUT_DIR}/${gistId(id)}`);
@@ -20,8 +26,9 @@ export function gistPath(root: string, id: string): string {
   return directory;
 }
 
-function legacyGistPath(root: string, id: string): string {
-  const directory = workspacePath(root, `${LEGACY_GIST_CHECKOUT_DIR}/${gistId(id)}`);
+function legacyGistPath(root: string, id: string, env?: EnvLike): string | null {
+  const directory = legacyStatePath(root, `gists/${gistId(id)}`, env);
+  if (directory === null) return null;
   const parent = path.dirname(directory);
   if (
     inspectGitDotEntry(parent).kind !== "none" ||
@@ -34,20 +41,23 @@ function legacyGistPath(root: string, id: string): string {
 export class GistGit {
   private readonly root: string;
   private readonly token: string | null | undefined;
+  private readonly env: EnvLike | undefined;
   private readonly remoteUrl: (id: string) => string;
 
   constructor(
     root: string,
     token?: string | null,
     remoteUrl = (id: string) => `https://gist.github.com/${id}.git`,
+    env?: EnvLike,
   ) {
     this.root = root;
     this.token = token;
     this.remoteUrl = remoteUrl;
+    this.env = env;
   }
 
   private async locked<T>(id: string, action: () => Promise<T>): Promise<T> {
-    const lockDir = workspacePath(this.root, GIST_LOCK_DIR);
+    const lockDir = workspaceStatePath(this.root, "locks", this.env);
     return withWorkspaceLock(
       async () => {
         try {
@@ -62,24 +72,29 @@ export class GistGit {
 
   checkoutPath(id: string): string {
     const directory = gistPath(this.root, id);
-    const legacyDirectory = legacyGistPath(this.root, id);
-    if (!existsSync(legacyDirectory)) return directory;
+    const legacyDirectory = legacyGistPath(this.root, id, this.env);
+    if (legacyDirectory === null || !existsSync(legacyDirectory)) return directory;
     if (existsSync(directory))
       throw new Error("Both legacy and new Gist paths exist; resolve the conflict first");
     return legacyDirectory;
   }
 
-  private async moveLegacyCheckout(directory: string, id: string): Promise<void> {
+  async migrateLegacyCheckout(id: string): Promise<boolean> {
+    return this.locked(id, () => this.moveLegacyCheckout(gistPath(this.root, id), id));
+  }
+
+  private async moveLegacyCheckout(directory: string, id: string): Promise<boolean> {
     const legacyDirectory = this.checkoutPath(id);
-    if (legacyDirectory === directory) return;
+    if (legacyDirectory === directory) return false;
     await this.checkout(legacyDirectory, id);
     const problem = repositoryMoveProblem(legacyDirectory);
     if (problem) throw new Error(problem);
     if (existsSync(gistPath(this.root, id))) {
       throw new Error("Gist destination appeared during migration; both paths were preserved");
     }
-    mkdirSync(path.dirname(directory), { recursive: true });
-    renameSync(legacyDirectory, directory);
+    moveDir(legacyDirectory, directory);
+    cleanLegacyWorkspaceState(this.root, this.env);
+    return true;
   }
 
   private async checkout(directory: string, id: string): Promise<Git> {
@@ -151,7 +166,7 @@ export class GistGit {
         const url = this.remoteUrl(id);
         const result = await cloneOrUpdate(
           { owner: "gist", name: id, httpsUrl: url, sshUrl: url, destDir: directory },
-          { token: this.token, preferSsh: false },
+          { token: this.token, preferSsh: false, env: this.env },
         );
         if (result.phase !== "done") throw new Error(result.message ?? "Gist clone failed");
         return "cloned";

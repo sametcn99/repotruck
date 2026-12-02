@@ -81,7 +81,7 @@ function makeConfig(root: string, repoCount: number): RepotruckConfig {
 }
 
 describe("writeWorkspaceSnapshot", () => {
-  test("writes a Windows-safe snapshot under .repotruck/backups/", async () => {
+  test("writes a Windows-safe snapshot in global workspace storage", async () => {
     const root = makeTempRoot();
     const config = makeConfig(root, 2);
     const file = await writeWorkspaceSnapshot(root, config);

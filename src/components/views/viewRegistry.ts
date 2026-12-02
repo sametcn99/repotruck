@@ -21,10 +21,18 @@ export interface ViewSpec {
 
 export const VIEW_SPECS: readonly ViewSpec[] = [
   {
+    id: "home",
+    title: "Dashboard",
+    group: "Workspace",
+    go: "h",
+    summary: "workspace overview, attention and quick actions",
+    ticket: "—",
+  },
+  {
     id: "cockpit",
     title: "Cockpit",
     group: "Workspace",
-    go: "h",
+    go: "k",
     summary: "scope, repository list and activity",
     ticket: "—",
   },

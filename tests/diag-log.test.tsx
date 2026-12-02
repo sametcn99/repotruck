@@ -164,6 +164,7 @@ describe("diag toasts & Log view", () => {
   test("background diag errors raise a toast on every view, cockpit included", async () => {
     const store = makeStore(makeWorkspace("rt-diag-toast-"));
     await store.ensureInit();
+    store.setView("cockpit");
     expect(store.getSnapshot().view).toBe("cockpit");
 
     logDiag("error", "[runtime]", "unhandled rejection: boom");

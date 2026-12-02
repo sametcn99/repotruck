@@ -140,9 +140,9 @@ describe("t01 view layer — registry & windowing", () => {
 });
 
 describe("t01 view layer — store actions", () => {
-  test("initial view is the cockpit; setView and cycleView navigate", () => {
+  test("initial view is the dashboard; setView and cycleView navigate", () => {
     const store = makeStore(makeWorkspace("rt-view-store-ws-"));
-    expect(store.getSnapshot().view).toBe("cockpit");
+    expect(store.getSnapshot().view).toBe("home");
 
     store.setView("sync" as ViewId);
     expect(store.getSnapshot().view).toBe("sync");
@@ -175,7 +175,7 @@ describe("t01 view layer — dashboard render", () => {
     expect(frame).toContain("[F10] Views");
     expect(frame).toContain("Workspace ▾");
     expect(frame).toContain("System ▾");
-    expect(frame).toContain("[ ] api");
+    expect(frame).toContain("Needs attention");
 
     store.setView("settings");
     await settle(setup);
@@ -183,7 +183,7 @@ describe("t01 view layer — dashboard render", () => {
     expect(frame).toContain("Settings");
     expect(frame).toContain("Configuration");
     expect(frame).toContain("sync concurrency");
-    expect(frame).toContain("[Esc] Cockpit");
+    expect(frame).toContain("[Esc] Dashboard");
 
     store.setView("cockpit");
     await settle(setup);
@@ -192,7 +192,7 @@ describe("t01 view layer — dashboard render", () => {
     await setup.dispose();
   });
 
-  test("v-prefix opens views, Escape returns to cockpit, [ ] cycles", async () => {
+  test("v-prefix opens views, Escape returns to Dashboard, [ ] cycles", async () => {
     const root = makeWorkspace("rt-view-keys-ws-");
     const store = makeStore(root, [makeRepo("acme", "api")]);
     const setup = await testRender(
@@ -210,14 +210,14 @@ describe("t01 view layer — dashboard render", () => {
 
     setup.mockInput.pressEscape();
     await settle(setup);
-    expect(store.getSnapshot().view).toBe("cockpit");
+    expect(store.getSnapshot().view).toBe("home");
 
     setup.mockInput.pressKey("]");
     await settle(setup);
-    expect(store.getSnapshot().view).toBe(nextViewId("cockpit", 1));
+    expect(store.getSnapshot().view).toBe(nextViewId("home", 1));
     setup.mockInput.pressKey("[");
     await settle(setup);
-    expect(store.getSnapshot().view).toBe("cockpit");
+    expect(store.getSnapshot().view).toBe("home");
 
     // While a page is open, cockpit list keys (like sort cycling) stay inert.
     store.setView("run");
@@ -495,6 +495,7 @@ describe("t01 view layer — dashboard render", () => {
     const store = makeStore(root, [makeRepo("acme", "api")]);
     await store.ensureInit();
     store.startDeviceFlow = async () => store.openModal({ type: "deviceFlow" });
+    store.setView("cockpit");
     const setup = await testRender(
       <Dashboard store={store} onQuit={() => {}} onSuspendAndRun={async () => {}} />,
       { width: 100, height: 28, exitOnCtrlC: false },
@@ -604,6 +605,7 @@ describe("t01 view layer — dashboard render", () => {
   test("narrow and short terminal adapts cockpit to single-pane switcher and stacks views cleanly", async () => {
     const root = makeWorkspace("rt-view-narrow-ws-");
     const store = makeStore(root, [makeRepo("acme", "api")]);
+    store.setView("cockpit");
     const setup = await testRender(
       <Dashboard store={store} onQuit={() => {}} onSuspendAndRun={async () => {}} />,
       { width: 58, height: 18, exitOnCtrlC: false },

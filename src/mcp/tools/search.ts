@@ -47,6 +47,7 @@ export function registerSearchTools(server: McpServer, ctx: ToolContext): void {
         const result = await searchCode({
           root,
           config,
+          env,
           pattern,
           kind,
           lang,

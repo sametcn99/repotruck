@@ -7,7 +7,7 @@ import { Store } from "../src/components/store.ts";
 import { writeWorkspaceSnapshot } from "../src/services/backups.ts";
 import type { CodeSearchResult } from "../src/services/codeSearch.ts";
 import { GitHubService } from "../src/services/github.ts";
-import { deleteRepository } from "../src/services/lifecycle.ts";
+import { deleteRepository, workspaceTrashDir } from "../src/services/lifecycle.ts";
 import { defaultRunCommandImpl, MAX_CAPTURED_OUTPUT_CHARS } from "../src/services/runner.ts";
 import { updateWorkspace } from "../src/services/workspace.ts";
 import {
@@ -55,8 +55,8 @@ describe("artifact regressions", () => {
     const f = fixture();
     await f.save();
     const now = Date.now();
-    const young = path.join(f.root, ".repotruck/trash", `acme-young-${now}`);
-    const old = path.join(f.root, ".repotruck/trash", `acme-old-${now - 10 * 86400000}`);
+    const young = path.join(workspaceTrashDir(f.root), `acme-young-${now}`);
+    const old = path.join(workspaceTrashDir(f.root), `acme-old-${now - 10 * 86400000}`);
     mkdirSync(young, { recursive: true });
     mkdirSync(old);
     const store = new Store(f.root, storeDeps());

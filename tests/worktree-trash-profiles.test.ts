@@ -162,7 +162,7 @@ describe("trash service & doctor trash warning", () => {
     expect(delRes.ok).toBe(true);
     expect(existsSync(repoDir)).toBe(false);
 
-    const entries = listTrashEntries(root);
+    const entries = listTrashEntries(root, env);
     expect(entries.length).toBe(1);
     expect(entries[0]!.owner).toBe("my-org");
     expect(entries[0]!.name).toBe("my-cool-app");
@@ -183,7 +183,7 @@ describe("trash service & doctor trash warning", () => {
     const restored = await restoreTrashEntry(root, "my-org/my-cool-app", { env });
     expect(restored.ok).toBe(true);
     expect(existsSync(repoDir)).toBe(true);
-    expect(listTrashEntries(root).length).toBe(0);
+    expect(listTrashEntries(root, env).length).toBe(0);
 
     const afterRestoreCfg = await loadWorkspace(root, undefined, env);
     expect(
@@ -195,7 +195,7 @@ describe("trash service & doctor trash warning", () => {
     expect(parsedFallback.owner).toBe("acme");
     expect(parsedFallback.name).toBe("cli");
 
-    const trashRoot = workspaceTrashDir(root);
+    const trashRoot = workspaceTrashDir(root, env);
     const oldDir = path.join(trashRoot, "acme-old-1000000000000");
     const recentNow = 2_000_000_000_000;
     const recentDir = path.join(trashRoot, `acme-new-${recentNow - 1000}`);
@@ -204,13 +204,13 @@ describe("trash service & doctor trash warning", () => {
     writeFileSync(path.join(oldDir, "a.txt"), "old", "utf8");
     writeFileSync(path.join(recentDir, "b.txt"), "new", "utf8");
 
-    const partialEmpty = emptyTrash(root, { olderThanDays: 7, now: recentNow });
+    const partialEmpty = await emptyTrash(root, { olderThanDays: 7, now: recentNow, env });
     expect(partialEmpty.removed.length).toBe(1);
     expect(partialEmpty.kept.length).toBe(1);
 
-    const fullEmpty = emptyTrash(root);
+    const fullEmpty = await emptyTrash(root, { env });
     expect(fullEmpty.removed.length).toBe(1);
-    expect(listTrashEntries(root).length).toBe(0);
+    expect(listTrashEntries(root, env).length).toBe(0);
   });
 });
 

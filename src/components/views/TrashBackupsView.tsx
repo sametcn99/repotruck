@@ -175,8 +175,8 @@ export function TrashBackupsView({
           <text fg={theme.accent()} wrapMode="none" flexShrink={0}>
             {clampBoxLine(
               trash.length > boxBudgetRows
-                ? ` Trash · .repotruck/trash (${trashWin.start + 1}-${trashWin.end}/${trash.length})`
-                : " Trash · .repotruck/trash",
+                ? ` Trash (${trashWin.start + 1}-${trashWin.end}/${trash.length})`
+                : " Trash",
               boxInnerCols,
             )}
           </text>
@@ -329,7 +329,7 @@ export function TrashBackupsView({
       </box>
       <text fg={theme.dim()} wrapMode="none" flexShrink={0}>
         {clampBoxLine(
-          "←→/hl pane · ↑↓/jk move · Enter restore · E empty · r refresh · b snapshot · Esc cockpit",
+          "←→/hl pane · ↑↓/jk move · Enter restore · E empty · r refresh · b snapshot · Esc dashboard",
           width,
         )}
       </text>

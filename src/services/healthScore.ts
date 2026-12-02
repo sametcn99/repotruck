@@ -1,8 +1,6 @@
-import { existsSync, readdirSync } from "node:fs";
-import path from "node:path";
-import type { RepotruckConfig } from "./config.ts";
+import { listWorkspaceSnapshots } from "./backups.ts";
+import type { EnvLike, RepotruckConfig } from "./config.ts";
 import { type DoctorResult, runDoctor } from "./doctor.ts";
-import { workspaceTrashDir } from "./lifecycle.ts";
 import { listTrashEntries } from "./trash.ts";
 
 export interface HealthScoreResult {
@@ -33,6 +31,7 @@ export async function computeWorkspaceHealthScore(
   config: RepotruckConfig,
   doctorResult?: DoctorResult,
   statsOverview?: { dirtyCount?: number; aheadCount?: number; behindCount?: number },
+  env?: EnvLike,
 ): Promise<HealthScoreResult> {
   const recommendations: string[] = [];
   const totalRepos = config.repos.length;
@@ -73,30 +72,14 @@ export async function computeWorkspaceHealthScore(
   }
 
   // 4. Hygiene & Backups (max 15)
-  let backupCount = 0;
-  const backupsDir = path.join(root, ".repotruck", "backups");
-  if (existsSync(backupsDir)) {
-    try {
-      backupCount = readdirSync(backupsDir).filter((f) => f.endsWith(".json")).length;
-    } catch {
-      backupCount = 0;
-    }
-  }
-  let trashCount = 0;
-  const trashDir = workspaceTrashDir(root);
-  if (existsSync(trashDir)) {
-    try {
-      trashCount = listTrashEntries(root).length;
-    } catch {
-      trashCount = 0;
-    }
-  }
+  const backupCount = (await listWorkspaceSnapshots(root, env)).length;
+  const trashCount = listTrashEntries(root, env).length;
 
   let hygieneScore = 15;
   if (backupCount === 0) {
     hygieneScore -= 5;
     recommendations.push(
-      "No workspace backup snapshot found. Run 'repotruck backup save' to create one.",
+      "No workspace backup snapshot found. Save a snapshot from the dashboard's Trash & Backups view.",
     );
   }
   if (trashCount > 5) {
@@ -108,7 +91,7 @@ export async function computeWorkspaceHealthScore(
   hygieneScore = Math.max(0, hygieneScore);
 
   // 5. Doctor checks (max 15)
-  const doctor = doctorResult ?? (await runDoctor());
+  const doctor = doctorResult ?? (await runDoctor({ env, workspaceRoot: root }));
   const docPassed = doctor.checks.filter((c) => c.status === "ok").length;
   const docTotal = doctor.checks.length;
   const docRatio = docTotal > 0 ? docPassed / docTotal : 1;

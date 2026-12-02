@@ -10,6 +10,7 @@ import {
   gistSummary,
 } from "./gistApi.ts";
 import { GistGit, type GistLocalState } from "./gistGit.ts";
+import { listLocalGistCheckouts } from "./localGists.ts";
 import { loadWorkspace, updateWorkspace } from "./workspace.ts";
 import { withWorkspaceLock } from "./workspaceLock.ts";
 import { prepareAgentsUpdate, regenerateWorkspaceMap } from "./workspaceRecovery.ts";
@@ -58,7 +59,7 @@ export class GistService {
 
   constructor(options: GistServiceOptions) {
     this.options = options;
-    this.git = options.git ?? new GistGit(options.root, options.token);
+    this.git = options.git ?? new GistGit(options.root, options.token, undefined, options.env);
   }
 
   private api(): NonNullable<GistSession["gists"]> {
@@ -91,8 +92,8 @@ export class GistService {
         if (ids.every((id) => tracked.has(id))) {
           // A legacy checkout can move before Git reports a dirty tree or a fetch failure.
           if (ids.length > 0 || failedCheckouts.some((id) => tracked.has(id))) {
-            await prepareAgentsUpdate(root);
-            await regenerateWorkspaceMap(root, config);
+            await prepareAgentsUpdate(root, env);
+            await regenerateWorkspaceMap(root, config, undefined, env);
           }
           return;
         }
@@ -134,13 +135,27 @@ export class GistService {
     );
   }
 
+  async listLocalUntracked(): Promise<GistRow[]> {
+    const tracked = new Set(await this.tracked());
+    const checkouts = await listLocalGistCheckouts(this.options.root, this.options.env);
+    const limit = createCloneLimiter(4);
+    return Promise.all(
+      checkouts
+        .filter(({ id, valid }) => valid && !tracked.has(id))
+        .map(({ id }) =>
+          limit(async () => ({ id, gist: null, tracked: false, local: await this.git.status(id) })),
+        ),
+    );
+  }
+
   async show(ref: string): Promise<GistDetail> {
     return this.api().get(gistId(ref));
   }
 
-  async localPath(ref: string): Promise<string> {
+  async localPath(ref: string, includeUntracked = false): Promise<string> {
     const id = gistId(ref);
-    if (!(await this.tracked()).includes(id)) throw new Error("Clone the Gist before opening it");
+    if (!includeUntracked && !(await this.tracked()).includes(id))
+      throw new Error("Clone the Gist before opening it");
     return this.git.localPath(id);
   }
 

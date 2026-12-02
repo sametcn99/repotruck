@@ -35,7 +35,7 @@
 <text x="1347.6" y="128" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="145" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="20.4" y="145" fill="rgb(255,255,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs"> </text>
-<text x="28.8" y="145" fill="rgb(110,118,129)" textLength="378.0" lengthAdjust="spacingAndGlyphs">↑↓ / PgUp / PgDn browse · 1–39/74 · Esc close</text>
+<text x="28.8" y="145" fill="rgb(110,118,129)" textLength="378.0" lengthAdjust="spacingAndGlyphs">↑↓ / PgUp / PgDn browse · 1–39/75 · Esc close</text>
 <text x="406.8" y="145" fill="rgb(255,255,255)" textLength="940.8" lengthAdjust="spacingAndGlyphs">                                                                                                                </text>
 <text x="1347.6" y="145" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="162" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
@@ -61,8 +61,8 @@
 <text x="1347.6" y="213" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="230" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="20.4" y="230" fill="rgb(255,255,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs"> </text>
-<text x="28.8" y="230" fill="rgb(201,209,217)" textLength="646.8" lengthAdjust="spacingAndGlyphs">  Escape          Leave input, close the menu or dialog, or return to Cockpit</text>
-<text x="675.6" y="230" fill="rgb(255,255,255)" textLength="672.0" lengthAdjust="spacingAndGlyphs">                                                                                </text>
+<text x="28.8" y="230" fill="rgb(201,209,217)" textLength="663.6" lengthAdjust="spacingAndGlyphs">  Escape          Leave input, close the menu or dialog, or return to Dashboard</text>
+<text x="692.4" y="230" fill="rgb(255,255,255)" textLength="655.2" lengthAdjust="spacingAndGlyphs">                                                                              </text>
 <text x="1347.6" y="230" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="247" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="20.4" y="247" fill="rgb(255,255,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs"> </text>
@@ -201,8 +201,8 @@
 <text x="1347.6" y="689" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="706" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="20.4" y="706" fill="rgb(255,255,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs"> </text>
-<text x="28.8" y="706" fill="rgb(201,209,217)" textLength="411.6" lengthAdjust="spacingAndGlyphs">  D               Delete repo to .repotruck/trash</text>
-<text x="440.4" y="706" fill="rgb(255,255,255)" textLength="907.2" lengthAdjust="spacingAndGlyphs">                                                                                                            </text>
+<text x="28.8" y="706" fill="rgb(201,209,217)" textLength="403.2" lengthAdjust="spacingAndGlyphs">  D               Delete repo to workspace trash</text>
+<text x="432.0" y="706" fill="rgb(255,255,255)" textLength="915.6" lengthAdjust="spacingAndGlyphs">                                                                                                             </text>
 <text x="1347.6" y="706" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="723" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="20.4" y="723" fill="rgb(255,255,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs"> </text>

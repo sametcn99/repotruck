@@ -11,6 +11,7 @@ import { moveDir } from "./mover.ts";
 import { targetDirFor, toPosixRelative, updateWorkspace } from "./workspace.ts";
 import { assertWorkspacePath, workspacePath } from "./workspacePaths.ts";
 import { centralStorePath } from "./workspaceRegistry.ts";
+import { workspaceStatePath } from "./workspaceState.ts";
 import { isLinkedWorktree, repositoryMoveProblem } from "./worktree.ts";
 
 function notTrackedMessage(ref: string, env?: EnvLike): string {
@@ -200,7 +201,7 @@ export interface DeleteOptions {
   yes?: boolean;
   rmImpl?: (target: string) => void;
   /**
-   * Move the directory into <root>/.repotruck/trash instead of removing it,
+   * Move the directory into the workspace trash in the application data directory,
    * so an accidental dashboard delete can be undone. The result carries the
    * trash path.
    */
@@ -208,8 +209,8 @@ export interface DeleteOptions {
 }
 
 /** Where dashboard deletes park directories before they are really gone. */
-export function workspaceTrashDir(root: string): string {
-  return path.join(root, ".repotruck", "trash");
+export function workspaceTrashDir(root: string, env?: EnvLike): string {
+  return workspaceStatePath(root, "trash", env);
 }
 
 export async function deleteRepository(
@@ -260,17 +261,17 @@ export async function deleteRepository(
       if (options.trash === true) {
         let stamp = Date.now();
         trashPath = path.join(
-          workspaceTrashDir(resolvedRoot),
+          workspaceTrashDir(resolvedRoot, env),
           `${entry.owner}-${entry.name}-${stamp}`,
         );
         while (existsSync(trashPath)) {
           stamp += 1;
           trashPath = path.join(
-            workspaceTrashDir(resolvedRoot),
+            workspaceTrashDir(resolvedRoot, env),
             `${entry.owner}-${entry.name}-${stamp}`,
           );
         }
-        assertWorkspacePath(resolvedRoot, trashPath);
+        assertWorkspacePath(workspaceTrashDir(resolvedRoot, env), trashPath);
         workspacePath(resolvedRoot, entry.relativePath);
         moveDir(absDir, trashPath);
       } else {
@@ -298,7 +299,7 @@ export async function deleteRepository(
     ...(trashPath !== undefined ? { trashPath } : {}),
     message: onDisk
       ? trashPath !== undefined
-        ? `deleted ${entryKey(entry)} (moved ${entry.relativePath} to ${toPosixRelative(resolvedRoot, trashPath)} \u2014 press z in the dashboard to undo)`
+        ? `deleted ${entryKey(entry)} (moved ${entry.relativePath} to ${trashPath} \u2014 press z in the dashboard to undo)`
         : `deleted ${entryKey(entry)} (removed ${entry.relativePath})`
       : `deleted ${entryKey(entry)} (directory was already missing)`,
   };

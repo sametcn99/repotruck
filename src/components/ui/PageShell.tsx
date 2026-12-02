@@ -13,7 +13,7 @@ function clampText(raw: string, maxCols: number): string {
 /**
  * Shared bordered page shell for non-cockpit views. Provides the same
  * visual framing as the Cockpit panels (Scope, Repositories, Status),
- * a top summary/breadcrumb strip with a quick `[Esc] Cockpit` return button,
+ * a top summary/breadcrumb strip with a quick `[Esc] Dashboard` return button,
  * and consistent padding so nested cards never collide with row-03 borders.
  */
 export function PageShell({
@@ -31,7 +31,7 @@ export function PageShell({
   const spec = VIEW_BY_ID.get(view);
   const title = spec !== undefined ? `${spec.title} (v ${spec.go})` : view;
   const summary = spec?.summary ?? "";
-  const backLabel = "[Esc] Cockpit";
+  const backLabel = "[Esc] Dashboard";
   const innerCols = Math.max(20, pageWidth - (compact ? 2 : 4));
   const breadcrumbMax = Math.max(12, innerCols - backLabel.length - 2);
   const breadcrumb = clampText(`${spec?.group ?? "View"} · ${summary}`, breadcrumbMax);
@@ -61,7 +61,7 @@ export function PageShell({
           flexShrink={0}
           onMouseDown={(event) => {
             event.stopPropagation?.();
-            store.setView("cockpit");
+            store.setView("home");
           }}
         >
           {backLabel}

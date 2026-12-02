@@ -71,8 +71,8 @@ describe("reorganize resume acceptance", () => {
         },
       ],
     };
-    writeReorganizeJournalAtomically(f.root, journal);
-    const journalPath = reorganizeJournalPath(f.root);
+    writeReorganizeJournalAtomically(f.root, journal, f.env);
+    const journalPath = reorganizeJournalPath(f.root, f.env);
     const journalBefore = readFileSync(journalPath, "utf8");
     const sourceHashBefore = treeHash(f.repoDir);
     const targetHashBefore = treeHash(target);
@@ -120,7 +120,7 @@ describe("reorganize resume acceptance", () => {
     const target = path.join(f.root, "acme", "api");
     expect(existsSync(f.repoDir)).toBe(false);
     expect(readFileSync(path.join(target, "sentinel.txt"), "utf8")).toBe("user data\n");
-    expect(existsSync(reorganizeJournalPath(f.root))).toBe(true);
+    expect(existsSync(reorganizeJournalPath(f.root, f.env))).toBe(true);
 
     const resumed = await reorganizeWorkspace(f.root, undefined, { resume: true, env: f.env });
     expect(resumed.moved).toEqual([{ key: "acme/api", from: "acme/source/api", to: "acme/api" }]);
@@ -129,7 +129,7 @@ describe("reorganize resume acceptance", () => {
     expect(persisted?.repos[0]?.relativePath).toBe("acme/api");
     expect(persisted?.aliases).toEqual({ api: "acme/api" });
     expect(persisted?.pinned).toEqual(["acme/api"]);
-    expect(existsSync(reorganizeJournalPath(f.root))).toBe(false);
+    expect(existsSync(reorganizeJournalPath(f.root, f.env))).toBe(false);
   });
 
   test("done journal resumes a completed copy with a different destination identity", async () => {
@@ -153,20 +153,24 @@ describe("reorganize resume acceptance", () => {
       `${sourceStat.dev}:${sourceStat.ino}:${sourceStat.birthtimeNs}`,
     );
     rmSync(f.repoDir, { recursive: true, force: true });
-    writeReorganizeJournalAtomically(f.root, {
-      version: 1,
-      preset: "flat-by-owner",
-      timestamp: new Date().toISOString(),
-      moves: [
-        {
-          key: "acme/api",
-          from: "acme/source/api",
-          to: targetRel,
-          status: "done",
-          sourceIdentity,
-        },
-      ],
-    });
+    writeReorganizeJournalAtomically(
+      f.root,
+      {
+        version: 1,
+        preset: "flat-by-owner",
+        timestamp: new Date().toISOString(),
+        moves: [
+          {
+            key: "acme/api",
+            from: "acme/source/api",
+            to: targetRel,
+            status: "done",
+            sourceIdentity,
+          },
+        ],
+      },
+      f.env,
+    );
 
     const result = await reorganizeWorkspace(f.root, undefined, { resume: true, env: f.env });
 
@@ -177,7 +181,7 @@ describe("reorganize resume acceptance", () => {
     expect(persisted?.aliases).toEqual({ api: targetRel });
     expect(persisted?.pinned).toEqual(["acme/api"]);
     expect(readFileSync(path.join(target, "sentinel.txt"), "utf8")).toBe("copied checkout\n");
-    expect(existsSync(reorganizeJournalPath(f.root))).toBe(false);
+    expect(existsSync(reorganizeJournalPath(f.root, f.env))).toBe(false);
   });
 
   test("pending move with absent source and unproven destination stays ambiguous", async () => {
@@ -191,13 +195,17 @@ describe("reorganize resume acceptance", () => {
     mkdirSync(target, { recursive: true });
     writeFileSync(path.join(target, "README.md"), "unrelated user data\n");
     rmSync(f.repoDir, { recursive: true, force: true });
-    writeReorganizeJournalAtomically(f.root, {
-      version: 1,
-      preset: "flat-by-owner",
-      timestamp: new Date().toISOString(),
-      moves: [{ key: "acme/api", from: "acme/source/api", to: targetRel, status: "pending" }],
-    });
-    const journalPath = reorganizeJournalPath(f.root);
+    writeReorganizeJournalAtomically(
+      f.root,
+      {
+        version: 1,
+        preset: "flat-by-owner",
+        timestamp: new Date().toISOString(),
+        moves: [{ key: "acme/api", from: "acme/source/api", to: targetRel, status: "pending" }],
+      },
+      f.env,
+    );
+    const journalPath = reorganizeJournalPath(f.root, f.env);
     const journalBefore = readFileSync(journalPath, "utf8");
 
     const result = await reorganizeWorkspace(f.root, undefined, { resume: true, env: f.env });

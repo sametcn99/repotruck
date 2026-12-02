@@ -19,6 +19,12 @@ import time
 runtime, entry, marker, expected_cwd, moved_cwd, config_file = sys.argv[1:]
 pid, master = pty.fork()
 if pid == 0:
+    os.environ.pop("DISPLAY", None)
+    os.environ.pop("WAYLAND_DISPLAY", None)
+    os.environ["SHELL"] = "/bin/sh"
+    os.environ["SSH_CONNECTION"] = "fixture"
+    os.environ["PS1"] = "REPOTRUCK_TEST_SHELL_READY> "
+    os.environ["ENV"] = "/dev/null"
     os.execvpe(runtime, [runtime, *shlex.split(os.environ.get("REPOTRUCK_TUI_TEST_FLAGS", "")), entry], os.environ)
 fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", 36, 120, 0, 0))
 output = bytearray()
@@ -88,12 +94,13 @@ def pump_until(predicate, timeout=12):
 
 
 try:
-    pump_until(lambda: "1 repositories" in screen_text())
+    pump_until(lambda: "Dashboard" in screen_text() and "1 tracked" in screen_text())
     os.write(master, b"vo")
     pump_until(lambda: "github.com/sametcn99/repotruck" in screen_text())
     os.write(master, b"\x1b")
     # Escape is a real ambiguous terminal sequence. Wait for its decoded frame.
-    before = len(output)
+    pump_until(lambda: "Needs attention" in screen_text())
+    os.write(master, b"vk")
     pump_until(lambda: "1 repositories" in screen_text())
     os.write(master, b" ")
     pump_until(lambda: "1 selected" in screen_text())
@@ -111,6 +118,13 @@ try:
         os.write(master, b"o")
         before = len(output)
         pump_until(lambda: "Open in app" in screen_text() and "claude" in screen_text())
+        for _ in range(24):
+            if re.search(r"> +Custom · claude", screen_text()):
+                break
+            os.write(master, b"\x1b[B")
+            before = len(output)
+            pump_until(lambda: len(output) > before)
+        assert re.search(r"> +Custom · claude", screen_text()), screen_text()
         os.write(master, b"\r")
         pump_until(lambda: os.path.exists(marker))
         with open(marker, encoding="utf-8") as handle:
@@ -129,6 +143,16 @@ try:
     repo = next((item for item in persisted["workspaces"][0]["repos"] if item["owner"] == "acme" and item["name"] == "api"), None)
     assert repo is not None and repo["relativePath"] == "acme/source/api", persisted
     assert persisted["workspaces"][0].get("aliases", {}).get("api") == "acme/source/api", persisted
+    os.write(master, b"o")
+    pump_until(lambda: "Open in terminal (current)" in screen_text())
+    before_shell = len(output)
+    os.write(master, b"\r")
+    pump_until(lambda: b"REPOTRUCK_TEST_SHELL_READY> " in output[before_shell:])
+    os.write(master, b'printf "REPOTRUCK_TERMINAL_CWD=%s\\n" "$PWD"\r')
+    pump_until(lambda: ("REPOTRUCK_TERMINAL_CWD=" + expected_cwd).encode("utf-8") in output[before_shell:])
+    before_resume = len(output)
+    os.write(master, b"exit\r")
+    pump_until(lambda: "1 repositories" in screen_text(before_resume))
     os.write(master, b"q")
     deadline = time.monotonic() + 5
     status = None
@@ -144,7 +168,7 @@ try:
                 pass
     assert status is not None, "TUI did not release terminal and exit"
     assert os.waitstatus_to_exitcode(status) == 0, status
-    print(json.dumps({"pty": "passed", "appExit": 17, "resumeCycles": 2, "cwd": launched["cwd"], "argv": launched["args"], "undo": {"restored": expected_cwd, "removedMovedPath": moved_cwd, "alias": "api -> acme/source/api"}, "bytes": len(output)}, ensure_ascii=False))
+    print(json.dumps({"pty": "passed", "appExit": 17, "resumeCycles": 2, "fallbackShell": expected_cwd, "cwd": launched["cwd"], "argv": launched["args"], "undo": {"restored": expected_cwd, "removedMovedPath": moved_cwd, "alias": "api -> acme/source/api"}, "bytes": len(output)}, ensure_ascii=False))
 finally:
     try:
         os.kill(pid, signal.SIGKILL)

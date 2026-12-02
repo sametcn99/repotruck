@@ -204,7 +204,7 @@ export function StatusMatrixView({
       </box>
       <text fg={theme.dim()} wrapMode="none" flexShrink={0}>
         {clampBoxLine(
-          "↑↓/jk move · Enter expand · o detail · f filter · u remote PR+CI · r refresh · J JSON · Esc cockpit",
+          "↑↓/jk move · Enter expand · o detail · f filter · u remote PR+CI · r refresh · J JSON · Esc dashboard",
           width,
         )}
       </text>

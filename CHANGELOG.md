@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.9] - 2026-12-03
+
+### Added
+
+- A Dashboard opens when you run `repotruck`. It summarizes tracked and untracked repositories, local Git status, Gists, and workspace issues, with shortcuts to act on them.
+- See pinned repositories, the latest inventory snapshot, workspace tools, and recent session activity from the Dashboard. Give Repotruck a GitHub star from the header by clicking the button or pressing `s`.
+- Open repositories from the TUI or CLI in more editors and Git clients, the system file manager, or a terminal rooted at the checkout.
+
+### Changed
+
+- Store workspace-specific application state under the global Repotruck configuration directory. Backups, trash, locks, journals, and caches use separate storage for each workspace.
+- Run `repotruck workspaces migrate [path]` to migrate legacy state for a workspace and move old Gist checkouts to `gists/<id>`. Existing backups with colliding filenames are retained, and conflicting moves are reported for review.
+
 ## [1.0.8] - 2026-11-29
 
 ### Added

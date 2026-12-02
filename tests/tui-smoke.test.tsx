@@ -196,6 +196,7 @@ async function renderDashboard(
   deps: StoreDeps,
 ): Promise<{ setup: RendererSetup; store: Store }> {
   const store = new Store(root, deps);
+  store.setView("cockpit");
   const setup = await testRender(
     <Dashboard store={store} onQuit={() => {}} onSuspendAndRun={async () => {}} />,
     { width: 120, height: 40, exitOnCtrlC: false },
@@ -404,7 +405,7 @@ describe("dashboard render smoke", () => {
       await settle(setup);
       let confirmFrame = norm(setup.captureCharFrame());
       expect(confirmFrame).toContain("Delete repository");
-      expect(confirmFrame).toContain(".repotruck/trash");
+      expect(confirmFrame).toContain("workspace trash");
       setup.mockInput.pressKey("n");
       await settle(setup);
       expect(drive.deletes).toEqual([]);
@@ -586,6 +587,7 @@ describe("dashboard render smoke", () => {
       })) as never;
     const quits: number[] = [];
     const store = new Store(root, drive.deps);
+    store.setView("cockpit");
     const setup = await testRender(
       <Dashboard store={store} onQuit={() => quits.push(1)} onSuspendAndRun={async () => {}} />,
       { width: 120, height: 40, exitOnCtrlC: false },

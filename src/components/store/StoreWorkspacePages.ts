@@ -33,8 +33,8 @@ export class StoreWorkspacePages extends StoreInsightsPages {
       env: process.env,
     });
 
-  openGistInApp = async (ref: string, appName: string): Promise<void> => {
-    const directory = await this.gistService().localPath(ref);
+  openGistInApp = async (ref: string, appName: string, includeUntracked = false): Promise<void> => {
+    const directory = await this.gistService().localPath(ref, includeUntracked);
     const app = await this.deps.resolveAppFn(appName);
     if (app === null) throw new Error("Editor or agent app not found");
     const code = await launchAppInDirectory(

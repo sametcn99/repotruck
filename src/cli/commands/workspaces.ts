@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import type { Command } from "commander";
 import { formatWorkspaceLine } from "../../cliSupport.ts";
 import { validateRootInput } from "../../services/settings.ts";
@@ -7,14 +8,18 @@ import {
   listWorkspaces,
   removeWorkspace,
 } from "../../services/workspaceRegistry.ts";
-import { type CliContext, exitFail, runAction } from "../shared.ts";
+import { migrateRegisteredWorkspace } from "../../services/workspaceStateMigration.ts";
+import { type CliContext, exitFail, requireExistingRoot, runAction } from "../shared.ts";
 
 export function register(program: Command, _ctx: CliContext): void {
   program
     .command("workspaces")
-    .description("List, add, or remove registered repotruck workspaces.")
-    .argument("[action]", '"list" (the default), "add", or "remove"')
-    .argument("[path]", 'workspace path (required with "add" and "remove")')
+    .description("List, add, remove, or migrate registered repotruck workspaces.")
+    .argument("[action]", '"list" (the default), "add", "remove", or "migrate"')
+    .argument(
+      "[path]",
+      'workspace path (optional with "migrate", required with "add" and "remove")',
+    )
     .option("--json", "Output the workspace listing as JSON")
     .action(
       async (
@@ -25,9 +30,9 @@ export function register(program: Command, _ctx: CliContext): void {
         await runAction(
           async () => {
             const verb = action ?? "list";
-            if (verb !== "list" && verb !== "add" && verb !== "remove") {
+            if (verb !== "list" && verb !== "add" && verb !== "remove" && verb !== "migrate") {
               exitFail(
-                `unknown action: ${verb} (expected "list", "add", or "remove")`,
+                `unknown action: ${verb} (expected "list", "add", "remove", or "migrate")`,
                 options.json,
                 "workspaces",
               );
@@ -48,6 +53,28 @@ export function register(program: Command, _ctx: CliContext): void {
               for (const item of listing) {
                 process.stdout.write(`${formatWorkspaceLine(item)}\n`);
               }
+              return;
+            }
+            if (verb === "migrate") {
+              const root = await requireExistingRoot(wsPath);
+              if (!existsSync(root)) throw new Error(`Workspace directory is unavailable: ${root}`);
+              const result = await migrateRegisteredWorkspace(root);
+              const ok = result.failures.length === 0 && result.remaining.length === 0;
+              if (options.json) {
+                process.stdout.write(
+                  `${JSON.stringify({ command: "workspaces migrate", ok, ...result })}\n`,
+                );
+              } else {
+                process.stdout.write(
+                  `Application data: ${result.stateDirectory}\nMoved Gist checkouts: ${result.movedGists.length}\n`,
+                );
+                for (const failure of result.failures) process.stderr.write(`${failure}\n`);
+                if (result.remaining.length > 0)
+                  process.stderr.write(
+                    `Legacy entries preserved: ${result.remaining.join(", ")}\n`,
+                  );
+              }
+              if (!ok) process.exitCode = 1;
               return;
             }
             if (wsPath === undefined || wsPath.length === 0) {

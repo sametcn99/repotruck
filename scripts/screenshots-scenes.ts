@@ -14,6 +14,12 @@ export interface SceneSpec {
 
 export const SCENES: readonly SceneSpec[] = [
   {
+    slug: "dashboard",
+    title: "Dashboard",
+    caption: "startup view · workspace counts, attention and quick actions",
+    group: "Cockpit",
+  },
+  {
     slug: "cockpit",
     title: "Cockpit",
     caption: "scope sidebar · live repository list · activity panel",
@@ -222,7 +228,7 @@ export const SCENES: readonly SceneSpec[] = [
   {
     slug: "open-modal",
     title: "Open in app",
-    caption: "o — detected editors and agent CLIs",
+    caption: "o — file manager, terminal, editors, agents and Git clients",
     group: "Modals & dialogs",
   },
   {
@@ -270,7 +276,7 @@ export const SCENES: readonly SceneSpec[] = [
   {
     slug: "confirm-delete",
     title: "Delete to trash",
-    caption: "D — y/n confirm, parked in .repotruck/trash (z undoes)",
+    caption: "D — y/n confirm, parked in workspace trash (z undoes)",
     group: "Modals & dialogs",
   },
 ];

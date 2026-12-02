@@ -67,6 +67,10 @@ export function filterByHealth(
         return h?.pinned === true;
       case "local":
         return h?.tracked === true && h.missing !== true;
+      case "missing":
+        return h?.tracked === true && h.missing;
+      case "tracked":
+        return h?.tracked === true;
       case "uncloned":
         return h === undefined || !h.tracked || h.missing;
       default:

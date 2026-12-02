@@ -128,7 +128,7 @@ test("Gists keyboard workflow edits and creates multiline files, opens local cop
     expect((await store.gistService().list(true))[0]?.local).toBe("dirty");
     keys.pressEscape();
     await waitFrame("Repositories");
-    expect(store.getSnapshot().view).toBe("cockpit");
+    expect(store.getSnapshot().view).toBe("home");
     expect(items.has(PUBLIC_ID)).toBe(true);
   } finally {
     setup?.renderer.destroy();
@@ -148,6 +148,7 @@ test("Cockpit and Sync Center show Gist inclusion and sync a workspace with zero
   let setup: Awaited<ReturnType<typeof testRender>> | undefined;
   try {
     await store.init();
+    store.setView("cockpit");
     setup = await testRender(
       <Dashboard store={store} onQuit={() => {}} onSuspendAndRun={async () => {}} />,
       { width: 115, height: 34, exitOnCtrlC: false },

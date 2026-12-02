@@ -253,6 +253,8 @@ export class Store extends StoreModals {
       filteredRepos: [],
       selected: new Set(),
       localHealth: new Map(),
+      dashboardInventory: null,
+      gistFilter: "all",
       inspector: null,
       detailData: null,
       healthData: null,

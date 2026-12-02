@@ -29,32 +29,38 @@
 <text x="12.0" y="128" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="20.4" y="128" fill="rgb(255,255,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs"> </text>
 <text x="28.8" y="128" fill="rgb(110,118,129)" textLength="403.2" lengthAdjust="spacingAndGlyphs">Workspace · browse, sync and manage GitHub Gists</text>
-<text x="432.0" y="128" fill="rgb(255,255,255)" textLength="798.0" lengthAdjust="spacingAndGlyphs">                                                                                               </text>
-<text x="1230.0" y="128" fill="rgb(110,118,129)" textLength="109.2" lengthAdjust="spacingAndGlyphs">[Esc] Cockpit</text>
+<text x="432.0" y="128" fill="rgb(255,255,255)" textLength="781.2" lengthAdjust="spacingAndGlyphs">                                                                                             </text>
+<text x="1213.2" y="128" fill="rgb(110,118,129)" textLength="126.0" lengthAdjust="spacingAndGlyphs">[Esc] Dashboard</text>
 <text x="1339.2" y="128" fill="rgb(255,255,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs"> </text>
 <text x="1347.6" y="128" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="145" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="20.4" y="145" fill="rgb(255,255,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs"> </text>
-<text x="28.8" y="145" fill="rgb(110,118,129)" textLength="168.0" lengthAdjust="spacingAndGlyphs">3 Gists · 0 selected</text>
-<text x="196.8" y="145" fill="rgb(255,255,255)" textLength="1150.8" lengthAdjust="spacingAndGlyphs">                                                                                                                                         </text>
+<text x="28.8" y="145" fill="rgb(110,118,129)" textLength="268.8" lengthAdjust="spacingAndGlyphs">All Gists · 3 Gists · 0 selected</text>
+<text x="297.6" y="145" fill="rgb(255,255,255)" textLength="1050.0" lengthAdjust="spacingAndGlyphs">                                                                                                                             </text>
 <text x="1347.6" y="145" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="162" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="20.4" y="162" fill="rgb(255,255,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs"> </text>
-<text x="28.8" y="162" fill="rgb(88,166,255)" textLength="327.6" lengthAdjust="spacingAndGlyphs">› ○ public  clean  Deployment checklist</text>
-<text x="356.4" y="162" fill="rgb(255,255,255)" textLength="991.2" lengthAdjust="spacingAndGlyphs">                                                                                                                      </text>
+<text x="28.8" y="162" fill="rgb(88,166,255)" textLength="42.0" lengthAdjust="spacingAndGlyphs">[All]</text>
+<text x="70.8" y="162" fill="rgb(255,255,255)" textLength="16.8" lengthAdjust="spacingAndGlyphs">  </text>
+<text x="87.6" y="162" fill="rgb(110,118,129)" textLength="142.8" lengthAdjust="spacingAndGlyphs">[Local untracked]</text>
+<text x="230.4" y="162" fill="rgb(255,255,255)" textLength="16.8" lengthAdjust="spacingAndGlyphs">  </text>
+<text x="247.2" y="162" fill="rgb(110,118,129)" textLength="159.6" lengthAdjust="spacingAndGlyphs">[Account untracked]</text>
+<text x="406.8" y="162" fill="rgb(255,255,255)" textLength="940.8" lengthAdjust="spacingAndGlyphs">                                                                                                                </text>
 <text x="1347.6" y="162" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="179" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="20.4" y="179" fill="rgb(255,255,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs"> </text>
-<text x="28.8" y="179" fill="rgb(201,209,217)" textLength="352.8" lengthAdjust="spacingAndGlyphs">  ○ secret  dirty  Workspace handoff notes</text>
-<text x="381.6" y="179" fill="rgb(255,255,255)" textLength="966.0" lengthAdjust="spacingAndGlyphs">                                                                                                                   </text>
+<text x="28.8" y="179" fill="rgb(88,166,255)" textLength="327.6" lengthAdjust="spacingAndGlyphs">› ○ public  clean  Deployment checklist</text>
+<text x="356.4" y="179" fill="rgb(255,255,255)" textLength="991.2" lengthAdjust="spacingAndGlyphs">                                                                                                                      </text>
 <text x="1347.6" y="179" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="196" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="20.4" y="196" fill="rgb(255,255,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs"> </text>
-<text x="28.8" y="196" fill="rgb(201,209,217)" textLength="394.8" lengthAdjust="spacingAndGlyphs">  ○ public  missing  TypeScript error formatter</text>
-<text x="423.6" y="196" fill="rgb(255,255,255)" textLength="924.0" lengthAdjust="spacingAndGlyphs">                                                                                                              </text>
+<text x="28.8" y="196" fill="rgb(201,209,217)" textLength="352.8" lengthAdjust="spacingAndGlyphs">  ○ secret  dirty  Workspace handoff notes</text>
+<text x="381.6" y="196" fill="rgb(255,255,255)" textLength="966.0" lengthAdjust="spacingAndGlyphs">                                                                                                                   </text>
 <text x="1347.6" y="196" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="213" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
-<text x="20.4" y="213" fill="rgb(255,255,255)" textLength="1327.2" lengthAdjust="spacingAndGlyphs">                                                                                                                                                              </text>
+<text x="20.4" y="213" fill="rgb(255,255,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs"> </text>
+<text x="28.8" y="213" fill="rgb(201,209,217)" textLength="394.8" lengthAdjust="spacingAndGlyphs">  ○ public  missing  TypeScript error formatter</text>
+<text x="423.6" y="213" fill="rgb(255,255,255)" textLength="924.0" lengthAdjust="spacingAndGlyphs">                                                                                                              </text>
 <text x="1347.6" y="213" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="230" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="20.4" y="230" fill="rgb(255,255,255)" textLength="1327.2" lengthAdjust="spacingAndGlyphs">                                                                                                                                                              </text>

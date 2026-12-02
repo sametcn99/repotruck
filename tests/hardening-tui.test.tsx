@@ -122,7 +122,7 @@ describe("TUI lifetime and interaction boundaries", () => {
         expect((setup.renderer.currentFocusedRenderable as InputRenderable).value).toBe(
           `${initial}qv[]?@#!`,
         );
-        expect(value.getSnapshot().view).toBe("cockpit");
+        expect(value.getSnapshot().view).toBe("home");
         expect(value.getSnapshot().modal?.type).toBe(modal?.type);
         expect(quits).toBe(0);
         setup.mockInput.pressEscape();
@@ -458,9 +458,9 @@ describe("TUI lifetime and interaction boundaries", () => {
         expect(setup.captureCharFrame()).toContain("Repotruck");
       }
       await setup.mockInput.pressEscape();
-      await waitUntil(() => value.getSnapshot().view === "cockpit");
+      await waitUntil(() => value.getSnapshot().view === "home");
       await setup.flush();
-      expect(value.getSnapshot().view).toBe("cockpit");
+      expect(value.getSnapshot().view).toBe("home");
       value.setNavFocused(true);
       value.setNavCursor(
         (await import("../src/components/views/viewRegistry.ts")).VIEW_ORDER.indexOf("about"),

@@ -96,6 +96,7 @@ describe("acceptance terminal resize matrix", () => {
 
   test("preserves list selection and scroll window through 120×36 → 58×18 → 40×20 → 120×36", async () => {
     const store = await makeWorkspace(true);
+    store.setView("cockpit");
     await store.init();
     const setup = await testRender(
       <Dashboard store={store} onQuit={() => {}} onSuspendAndRun={async () => {}} />,

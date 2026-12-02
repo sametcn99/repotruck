@@ -422,20 +422,22 @@ describe("TUI v2 Store & Cockpit capabilities", () => {
       await settleRender(setup);
       expect(store.getSnapshot().phase).toBe("loading");
       const firstFrame = setup.captureCharFrame();
-      expect(firstFrame).toContain("Loading workspace");
+      expect(firstFrame).toContain("Connecting…");
       await settleRender(setup);
       await settleRender(setup);
       await settleRender(setup);
       expect(store.getSnapshot().phase).toBe("loading");
       const animatedFrame = setup.captureCharFrame();
-      expect(animatedFrame).toContain("Loading workspace");
-      expect(animatedFrame).not.toBe(firstFrame);
+      expect(animatedFrame).toContain("Connecting…");
+      expect(animatedFrame).toContain("2 tracked");
       await settleRender(setup, async () => auth.resolve());
       await waitForDashboardReady(setup, store);
       expect(store.getSnapshot().phase).toBe("ready");
       expect(store.getSnapshot().offline).toBe(true);
       expect(store.getSnapshot().repos.length).toBe(2);
 
+      store.setView("cockpit");
+      await settleRender(setup);
       // Test CreateModal step 1 rejects invalid name "-bad" before advancing to step 2 (B7)
       setup.mockInput.pressKey("n");
       await settle(setup);
@@ -479,7 +481,7 @@ describe("TUI v2 Store & Cockpit capabilities", () => {
       expect(store.getSnapshot().view).toBe("trash");
       setup.mockInput.pressEscape();
       await settle(setup);
-      expect(store.getSnapshot().view).toBe("cockpit");
+      expect(store.getSnapshot().view).toBe("home");
     } finally {
       auth.resolve();
       await setup.dispose();

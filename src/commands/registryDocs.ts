@@ -194,6 +194,7 @@ export const DOC_EXAMPLES: Record<string, readonly string[]> = {
     "repotruck workspaces",
     "repotruck workspaces add ~/code/team",
     "repotruck workspaces remove ../old-workspace",
+    "repotruck workspaces migrate ~/code/team",
   ],
   backup: ["repotruck backup list", "repotruck backup restore 20261024T120000.json --yes"],
   root: ["repotruck root", "repotruck root ~/code", "repotruck root --reset"],
@@ -202,7 +203,13 @@ export const DOC_EXAMPLES: Record<string, readonly string[]> = {
     "repotruck alias list",
     "repotruck alias remove api",
   ],
-  open: ["repotruck open api claude", "repotruck open monalisa/api vscode", "repotruck open api"],
+  open: [
+    "repotruck open api claude",
+    "repotruck open monalisa/api vscode",
+    "repotruck open api file-manager",
+    "repotruck open api terminal",
+    "repotruck open api",
+  ],
   worktree: [
     "repotruck worktree list monalisa/api",
     "repotruck worktree scan",

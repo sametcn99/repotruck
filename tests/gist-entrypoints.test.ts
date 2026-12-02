@@ -225,6 +225,7 @@ test("MCP sync respects scope and opt-out, performs direct Gist operations, and 
     expect(missingConfirmation.isError).toBe(true);
 
     const lockDir = path.join(fixture.root, ".repotruck", "gist-locks");
+    mkdirSync(lockDir, { recursive: true });
     writeFileSync(path.join(lockDir, `gist-${SECRET_ID}.lock`), "fixture");
     for (const uri of [
       "repotruck://inventory",

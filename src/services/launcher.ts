@@ -1,29 +1,78 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { constants, existsSync } from "node:fs";
+import { access, stat } from "node:fs/promises";
 import path from "node:path";
 import { migrateAppData } from "./appDataMigration.ts";
 import { firstErrorLine } from "./cloner.ts";
 import type { RepoInventoryEntry, RepotruckConfig } from "./config.ts";
 import { appConfigDir, type EnvLike } from "./config.ts";
+import { REPO_DIR_ARG, systemLaunchTarget } from "./platformLaunchers.ts";
 import { isCmdShim, quoteForShell, resolveWindowsCommand } from "./shellQuote.ts";
 import { workspacePath } from "./workspacePaths.ts";
 
 export const APPS_FILENAME = "apps.json";
-const REPO_DIR_ARG = "{repoDir}";
+
+export type LaunchCategory = "System" | "Editors & IDEs" | "Agents" | "Git clients" | "Custom";
+export type LaunchInteraction = "attached" | "desktop";
 
 export interface AppEntry {
   name: string;
   command: string;
   args?: string[];
+  label?: string;
+  category?: LaunchCategory;
+  interaction?: LaunchInteraction;
 }
 
-export const BUILTIN_APPS: readonly AppEntry[] = [
-  { name: "claude", command: "claude" },
-  { name: "codex", command: "codex" },
-  { name: "gemini", command: "gemini" },
-  { name: "aider", command: "aider" },
-  { name: "vscode", command: "code" },
-  { name: "cursor", command: "cursor" },
+interface BuiltinApp extends AppEntry {
+  alternates?: readonly string[];
+  platforms?: readonly NodeJS.Platform[];
+}
+
+const editor = (name: string, command: string, alternates?: readonly string[]): BuiltinApp => ({
+  name,
+  command,
+  alternates,
+  args: [REPO_DIR_ARG],
+  category: "Editors & IDEs",
+  interaction: "desktop",
+});
+const agent = (name: string): BuiltinApp => ({ name, command: name, category: "Agents" });
+
+export const BUILTIN_APPS: readonly BuiltinApp[] = [
+  agent("claude"),
+  agent("codex"),
+  agent("gemini"),
+  agent("aider"),
+  editor("vscode", "code"),
+  editor("cursor", "cursor"),
+  editor("vscode-insiders", "code-insiders"),
+  editor("vscodium", "codium"),
+  editor("zed", "zed", ["zeditor"]),
+  editor("idea", "idea", ["idea64.exe", "idea.sh"]),
+  editor("pycharm", "pycharm", ["pycharm64.exe", "pycharm.sh"]),
+  editor("webstorm", "webstorm", ["webstorm64.exe", "webstorm.sh"]),
+  editor("rider", "rider", ["rider64.exe", "rider.sh"]),
+  editor("sublime", "subl", ["sublime_text"]),
+  { name: "neovim", command: "nvim", args: [REPO_DIR_ARG], category: "Editors & IDEs" },
+  { name: "helix", command: "hx", args: [REPO_DIR_ARG], category: "Editors & IDEs" },
+  agent("opencode"),
+  agent("copilot"),
+  {
+    name: "github-desktop",
+    command: "github",
+    args: [REPO_DIR_ARG],
+    category: "Git clients",
+    platforms: ["win32", "darwin"],
+    interaction: "desktop",
+  },
+  {
+    name: "gitkraken",
+    command: "gitkraken",
+    args: [REPO_DIR_ARG],
+    category: "Git clients",
+    interaction: "desktop",
+  },
 ];
 
 export function appsFilePath(env?: EnvLike): string {
@@ -58,17 +107,29 @@ export async function loadCustomApps(env?: EnvLike): Promise<AppEntry[]> {
 
 export type WhichImpl = (command: string) => Promise<string | null>;
 
-export async function defaultWhich(command: string): Promise<string | null> {
-  const pathEnv = process.env.PATH ?? "";
-  const directories = pathEnv.split(path.delimiter).filter((dir) => dir.length > 0);
+export async function defaultWhich(
+  command: string,
+  env: EnvLike = process.env,
+  platform: NodeJS.Platform = process.platform,
+): Promise<string | null> {
+  const paths = platform === "win32" ? path.win32 : path.posix;
+  const direct = paths.isAbsolute(command);
+  const directories = direct
+    ? [""]
+    : (env.PATH ?? env.Path ?? "").split(paths.delimiter).filter(Boolean);
   const extensions =
-    process.platform === "win32"
-      ? (process.env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";").map((ext) => ext.toLowerCase())
+    platform === "win32" && !paths.extname(command)
+      ? (env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";")
       : [""];
   for (const dir of directories) {
     for (const ext of extensions) {
-      const candidate = path.join(dir, `${command}${ext}`);
-      if (existsSync(candidate)) return candidate;
+      const candidate = direct ? command + ext : paths.join(dir, command + ext);
+      try {
+        await access(candidate, platform === "win32" ? constants.F_OK : constants.X_OK);
+        if ((await stat(candidate)).isFile()) return candidate;
+      } catch {
+        // Continue through the user's PATH.
+      }
     }
   }
   return null;
@@ -78,43 +139,53 @@ export interface DetectAppsOptions {
   whichImpl?: WhichImpl;
   customApps?: AppEntry[];
   env?: EnvLike;
+  platform?: NodeJS.Platform;
+  interactive?: boolean;
+}
+
+function launchOptions(options: DetectAppsOptions) {
+  const {
+    env = process.env,
+    platform = process.platform,
+    interactive = Boolean(process.stdin.isTTY),
+  } = options;
+  const which = options.whichImpl ?? ((command) => defaultWhich(command, env, platform));
+  return { env, platform, interactive, which };
+}
+
+async function detectBuiltin(app: BuiltinApp, platform: NodeJS.Platform, which: WhichImpl) {
+  if (app.platforms && !app.platforms.includes(platform)) return null;
+  const { alternates, platforms: _platforms, ...entry } = app;
+  for (const candidate of [entry.command, ...(alternates ?? [])]) {
+    if ((await which(candidate)) !== null) return { ...entry, command: candidate };
+  }
+  return null;
 }
 
 export async function detectApps(options: DetectAppsOptions = {}): Promise<AppEntry[]> {
-  const which = options.whichImpl ?? defaultWhich;
+  const config = launchOptions(options);
   const custom = options.customApps ?? (await loadCustomApps(options.env));
-  const results: AppEntry[] = [];
-  const overridden = new Set<string>();
-  for (const builtin of BUILTIN_APPS) {
-    const override = custom.find((item) => item.name.toLowerCase() === builtin.name.toLowerCase());
-    if (override !== undefined) {
-      overridden.add(override.name.toLowerCase());
-      results.push(override);
-      continue;
-    }
-    if ((await which(builtin.command)) !== null) {
-      results.push(builtin);
-    }
-  }
-  for (const item of custom) {
-    if (!overridden.has(item.name.toLowerCase())) {
-      results.push(item);
-    }
-  }
-  return results;
+  const reserved = new Set(custom.map((entry) => entry.name.toLowerCase()));
+  const system = await Promise.all(
+    ["file-manager", "terminal"]
+      .filter((name) => !reserved.has(name))
+      .map((name) => systemLaunchTarget(name, config)),
+  );
+  const builtins = await Promise.all(
+    BUILTIN_APPS.filter((entry) => !reserved.has(entry.name)).map((entry) =>
+      detectBuiltin(entry, config.platform, config.which),
+    ),
+  );
+  return [...system, ...builtins]
+    .filter((entry): entry is AppEntry => entry !== null)
+    .concat(custom);
 }
 
-export interface ResolvedApp {
-  name: string;
-  command: string;
+export interface ResolvedApp extends AppEntry {
   args: string[];
 }
 
-export interface ResolveAppOptions {
-  customApps?: AppEntry[];
-  whichImpl?: WhichImpl;
-  env?: EnvLike;
-}
+export type ResolveAppOptions = DetectAppsOptions;
 
 function resolveAppEntry(entry: AppEntry): ResolvedApp {
   const executable = path
@@ -130,27 +201,21 @@ export async function resolveApp(
   name: string,
   options: ResolveAppOptions = {},
 ): Promise<ResolvedApp | null> {
+  const config = launchOptions(options);
   const custom = options.customApps ?? (await loadCustomApps(options.env));
-  const which = options.whichImpl ?? defaultWhich;
   const target = name.toLowerCase();
-
   const customEntry = custom.find((item) => item.name.toLowerCase() === target);
-  if (customEntry !== undefined) {
-    return resolveAppEntry(customEntry);
+  if (customEntry !== undefined) return resolveAppEntry(customEntry);
+  if (target === "file-manager" || target === "terminal") {
+    const entry = await systemLaunchTarget(target, config);
+    return entry && resolveAppEntry(entry);
   }
-
-  const builtin = BUILTIN_APPS.find((item) => item.name.toLowerCase() === target);
-  if (builtin !== undefined) {
-    if ((await which(builtin.command)) !== null) {
-      return resolveAppEntry(builtin);
-    }
-    return null;
+  const builtin = BUILTIN_APPS.find((item) => item.name === target);
+  if (builtin) {
+    const entry = await detectBuiltin(builtin, config.platform, config.which);
+    return entry && resolveAppEntry(entry);
   }
-
-  if ((await which(name)) !== null) {
-    return resolveAppEntry({ name, command: name });
-  }
-  return null;
+  return (await config.which(name)) !== null ? resolveAppEntry({ name, command: name }) : null;
 }
 
 export interface RepoRefMatch {
@@ -314,7 +379,7 @@ export function defaultSpawnImpl(request: SpawnRequest): Promise<number> {
 export async function launchAppInDirectory(
   directory: string,
   app: ResolvedApp,
-  spawnImpl: SpawnImpl = defaultSpawnImpl,
+  spawnImpl: SpawnImpl = app.interaction === "desktop" ? detachedSpawnImpl : defaultSpawnImpl,
 ): Promise<number> {
   return spawnImpl({
     command: app.command,

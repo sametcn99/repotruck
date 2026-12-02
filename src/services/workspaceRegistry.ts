@@ -256,7 +256,7 @@ export async function writeWorkspaceConfig(
       const index = entries.findIndex((item) => pathsEqual(item.root, resolved));
       if (index >= 0) {
         try {
-          await writeWorkspaceSnapshot(resolved, entries[index]!);
+          await writeWorkspaceSnapshot(resolved, entries[index]!, { env });
         } catch {
           /* a missing snapshot must never block the save */
         }
@@ -321,7 +321,7 @@ export async function restoreWorkspaceSnapshot(
   file: string,
   env?: EnvLike,
 ): Promise<SnapshotRestoreResult> {
-  const snapshots = await listWorkspaceSnapshots(root);
+  const snapshots = await listWorkspaceSnapshots(root, env);
   const match = snapshots.find((entry) => entry.file === file || entry.file === `${file}.json`);
   if (match === undefined) {
     return {

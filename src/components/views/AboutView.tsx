@@ -9,8 +9,7 @@ export function AboutView({ store }: { store: Store }) {
   const compact = useTerminalDimensions().height < 26;
   const star = snapshot.projectStar;
   useEffect(() => {
-    void store.refreshProjectStar();
-    return () => store.cancelProjectStar();
+    void store.refreshProjectStar(true);
   }, [store]);
   const activate = () => {
     if (
@@ -99,7 +98,7 @@ export function AboutView({ store }: { store: Store }) {
         </text>
       )}
       <text flexShrink={0} fg={theme.muted()}>
-        CLI: repotruck --about · Esc returns to Cockpit
+        CLI: repotruck --about · Esc returns to Dashboard
       </text>
     </scrollbox>
   );

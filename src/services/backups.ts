@@ -1,19 +1,15 @@
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { RepotruckConfig } from "./config.ts";
+import type { EnvLike, RepotruckConfig } from "./config.ts";
 import { withWorkspaceLock } from "./workspaceLock.ts";
-import { assertWorkspacePath } from "./workspacePaths.ts";
+import { BACKUP_FILENAME_PATTERN, legacyStatePath, workspaceStatePath } from "./workspaceState.ts";
 
 export const DEFAULT_BACKUP_GENERATIONS = 5;
-export const WORKSPACE_STATE_DIRNAME = ".repotruck";
 export const BACKUPS_DIRNAME = "backups";
 
-export function workspaceBackupsDir(root: string): string {
-  return path.join(root, WORKSPACE_STATE_DIRNAME, BACKUPS_DIRNAME);
+export function workspaceBackupsDir(root: string, env?: EnvLike): string {
+  return workspaceStatePath(root, BACKUPS_DIRNAME, env);
 }
-
-const BACKUP_FILENAME_PATTERN =
-  /^repotruck-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z(?:-\d+)?\.json$/;
 
 function backupStamp(date: Date): string {
   const iso = date.toISOString();
@@ -31,16 +27,28 @@ function isBackupFilename(name: string): boolean {
   return BACKUP_FILENAME_PATTERN.test(name);
 }
 
-export async function listWorkspaceSnapshots(root: string): Promise<WorkspaceBackupEntry[]> {
+export async function listWorkspaceSnapshots(
+  root: string,
+  env?: EnvLike,
+): Promise<WorkspaceBackupEntry[]> {
+  const legacy = legacyStatePath(root, BACKUPS_DIRNAME, env);
+  const entries = await readSnapshots(workspaceBackupsDir(root, env));
+  if (legacy !== null) entries.push(...(await readSnapshots(legacy)));
+  return entries.sort((a, b) => compareBackupFilenames(b.file, a.file));
+}
+
+async function readSnapshots(directory: string): Promise<WorkspaceBackupEntry[]> {
   let names: string[];
   try {
-    names = (await readdir(workspaceBackupsDir(root))).filter(isBackupFilename);
+    names = (await readdir(directory, { withFileTypes: true }))
+      .filter((file) => file.isFile() && isBackupFilename(file.name))
+      .map((file) => file.name);
   } catch {
     return [];
   }
   const entries: WorkspaceBackupEntry[] = [];
   for (const name of names) {
-    const absPath = path.join(workspaceBackupsDir(root), name);
+    const absPath = path.join(directory, name);
     try {
       const parsed: unknown = JSON.parse(await readFile(absPath, "utf8"));
       const repoCount =
@@ -54,7 +62,6 @@ export async function listWorkspaceSnapshots(root: string): Promise<WorkspaceBac
       entries.push({ file: name, absPath, createdAt: createdAtFromName(name), repoCount: 0 });
     }
   }
-  entries.sort((a, b) => compareBackupFilenames(b.file, a.file));
   return entries;
 }
 
@@ -81,6 +88,7 @@ function createdAtFromName(name: string): string {
 let backupWriteCounter = 0;
 
 export interface WriteWorkspaceSnapshotOptions {
+  env?: EnvLike;
   generations?: number;
   now?: () => Date;
 }
@@ -96,12 +104,11 @@ export async function writeWorkspaceSnapshot(
   ) {
     throw new Error("backup generations must be a positive integer");
   }
-  const backupDir = workspaceBackupsDir(root);
-  assertWorkspacePath(root, backupDir);
+  const backupDir = workspaceBackupsDir(root, options?.env);
   return withWorkspaceLock(
     async () => {
       const generations = Math.max(1, options?.generations ?? DEFAULT_BACKUP_GENERATIONS);
-      const dir = workspaceBackupsDir(root);
+      const dir = backupDir;
       await mkdir(dir, { recursive: true });
 
       const base = backupStamp((options?.now ?? (() => new Date()))());

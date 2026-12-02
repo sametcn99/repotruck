@@ -258,7 +258,7 @@ describe("pruneWorkspace", () => {
 });
 
 describe("deleteRepository with trash", () => {
-  test("parks the directory in .repotruck/trash instead of removing it", async () => {
+  test("parks the directory in workspace trash for undo", async () => {
     const { root, env, config } = await makeWorkspace("rt-trash1", [
       makeEntry("acme", "api", "acme/source/api"),
     ]);

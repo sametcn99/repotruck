@@ -26,7 +26,7 @@ const child = Bun.spawn([executable], {
     rows: 35,
     data(terminal, bytes) {
       transcript += decoder.decode(bytes, { stream: true });
-      if (!sentQuit && transcript.includes("Repositories")) {
+      if (!sentQuit && transcript.includes("Dashboard") && transcript.includes("Repositories")) {
         sentQuit = true;
         terminal.write("q");
       }
@@ -40,7 +40,7 @@ try {
   if (status !== 0 || !sentQuit) {
     throw new Error(`Interactive smoke failed (exit=${status}): ${JSON.stringify(transcript)}`);
   }
-  console.log("Standalone TUI rendered Cockpit and exited with q");
+  console.log("Standalone TUI rendered Dashboard and exited with q");
 } finally {
   clearTimeout(timeout);
   child.terminal?.close();

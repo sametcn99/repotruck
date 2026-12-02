@@ -21,7 +21,7 @@ export const SHORTCUT_ROWS: readonly ShortcutRow[] = [
   },
   {
     key: "Escape",
-    action: "Leave input, close the menu or dialog, or return to Cockpit",
+    action: "Leave input, close the menu or dialog, or return to Dashboard",
   },
   {
     key: "v + letter",
@@ -129,7 +129,7 @@ export const SHORTCUT_ROWS: readonly ShortcutRow[] = [
   },
   {
     key: "D",
-    action: "Delete repo to .repotruck/trash",
+    action: "Delete repo to workspace trash",
   },
   {
     key: "A",
@@ -193,6 +193,10 @@ export const SHORTCUT_ROWS: readonly ShortcutRow[] = [
   },
   {
     key: "v h",
+    action: "Dashboard — workspace overview, attention and quick actions",
+  },
+  {
+    key: "v k",
     action: "Cockpit — scope, repository list and activity",
   },
   {

@@ -17,10 +17,10 @@ import {
   GRAMMAR_FILES,
 } from "./grammarStore.ts";
 import { workspaceTrashDir } from "./lifecycle.ts";
+import { findReorganizeJournal } from "./reorganizeJournal.ts";
 import {
   type ReorganizeJournal,
   readReorganizeJournal,
-  reorganizeJournalPath,
   reorganizeWorkspace,
 } from "./reorganizer.ts";
 import { quoteForShell } from "./shellQuote.ts";
@@ -28,6 +28,7 @@ import { formatDiskSize } from "./stats.ts";
 import { listTrashEntries, type TrashEntry } from "./trash.ts";
 import { loadWorkspace } from "./workspace.ts";
 import { readWorkspaceEntries, type WorkspaceEntry } from "./workspaceRegistry.ts";
+import { legacyStatePath } from "./workspaceState.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -216,12 +217,12 @@ export async function runDoctor(deps: DoctorDeps = {}): Promise<DoctorResult> {
 
     const inspected = deps.workspaceRoot === undefined ? paths : [deps.workspaceRoot];
     for (const p of inspected) {
-      const journalPath = reorganizeJournalPath(p);
+      const journalPath = findReorganizeJournal(p, env);
       const hasJournal = deps.readJournalImpl !== undefined || existsFn(journalPath);
       let needsJournalRecovery = false;
       if (hasJournal) {
         try {
-          const journal = readJournalFn(p);
+          const journal = readJournalFn(p, env);
           if (journal !== null) {
             needsJournalRecovery = true;
             checks.push(
@@ -248,11 +249,15 @@ export async function runDoctor(deps: DoctorDeps = {}): Promise<DoctorResult> {
         }
       }
 
-      const trashDir = workspaceTrashDir(p);
-      const hasTrashDir = deps.listTrashImpl !== undefined || existsFn(trashDir);
+      const trashDir = workspaceTrashDir(p, env);
+      const legacyTrash = legacyStatePath(p, "trash", env);
+      const hasTrashDir =
+        deps.listTrashImpl !== undefined ||
+        existsFn(trashDir) ||
+        (legacyTrash !== null && existsFn(legacyTrash));
       if (hasTrashDir) {
         try {
-          const trashed = listTrashFn(p);
+          const trashed = listTrashFn(p, env);
           if (trashed.length > 0) {
             const bytes = trashed.reduce((sum, item) => sum + item.sizeBytes, 0);
             checks.push(

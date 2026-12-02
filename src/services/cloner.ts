@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -7,9 +7,11 @@ import path from "node:path";
 import { promisify } from "node:util";
 import pLimit from "p-limit";
 import { simpleGit } from "simple-git";
-import type { EnvLike } from "./config.ts";
+import { appConfigDir, type EnvLike } from "./config.ts";
 import { warnQuiet } from "./diagnostics.ts";
 import { withWorkspaceLock } from "./workspaceLock.ts";
+import { workspacePath } from "./workspacePaths.ts";
+import { pathKey, physicalPath, removeEmptyDirectory } from "./workspaceState.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -266,6 +268,7 @@ export function firstErrorLine(error: unknown, token?: string | null): string {
 }
 
 export interface CloneOrUpdateOptions {
+  env?: EnvLike;
   token?: string | null;
   preferSsh?: boolean;
   depth?: number;
@@ -424,9 +427,11 @@ export async function cloneOrUpdate(
   if (depth !== undefined && (!Number.isSafeInteger(depth) || depth <= 0))
     return report("failed", "depth must be a positive integer");
 
-  const lockName = createHash("sha256")
-    .update(path.resolve(target.destDir).toLowerCase())
-    .digest("hex");
+  const lockName = pathKey(target.destDir);
+  const lockDirectory = workspacePath(
+    physicalPath(appConfigDir(options.env ?? process.env)),
+    "clone-locks",
+  );
   return withWorkspaceLock(
     async () => {
       try {
@@ -522,12 +527,18 @@ export async function cloneOrUpdate(
     },
     {
       env: {
-        REPOTRUCK_CONFIG_DIR: path.join(
-          path.dirname(path.resolve(target.destDir)),
-          ".repotruck-locks",
-        ),
+        REPOTRUCK_CONFIG_DIR: lockDirectory,
       },
       lockName,
     },
-  ).catch((error) => report("failed", firstErrorLine(error, token)));
+  )
+    .catch((error) => report("failed", firstErrorLine(error, token)))
+    .finally(() => {
+      // Old installations left the directory behind after releasing their lock.
+      try {
+        removeEmptyDirectory(path.join(path.dirname(target.destDir), ".repotruck-locks"));
+      } catch {
+        /* Cleanup must not change the Git operation result. */
+      }
+    });
 }

@@ -166,7 +166,7 @@ describe("searchCode", () => {
     expect(result.matches[0]!.line).toBe(1);
   });
 
-  test("records the persistent index under .repotruck/", async () => {
+  test("records the persistent index in global workspace storage", async () => {
     const { root, config } = makeFixture();
     await searchCode({ root, config, pattern: "parse", resolver: opentuiResolver });
     const raw = await readFile(codeIndexPath(root), "utf8");

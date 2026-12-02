@@ -120,6 +120,7 @@ export function parseGitUrl(
 }
 
 export interface SingleCloneOptions {
+  env?: import("./config.ts").EnvLike;
   root: string;
   github: GitHubRepoReader;
   userLogin: string;
@@ -153,7 +154,7 @@ export async function cloneSingleRepository(
     throw new Error(`invalid GitHub repository URL: ${url}`);
   }
   const repo = await options.github.getRepo(parsed.owner, parsed.name);
-  const config = await loadWorkspace(options.root, options.presetOverride);
+  const config = await loadWorkspace(options.root, options.presetOverride, options.env);
   const { relativePath, internal, tracked } = resolveRepoPlacement(
     config,
     repo,
@@ -181,15 +182,20 @@ export async function cloneSingleRepository(
       depth: options.depth,
       blobless: options.blobless,
       sparse,
+      env: options.env,
     },
     options.emit,
   );
   if (progress.phase !== "done") {
     throw new Error(progress.message ?? `failed to clone ${repo.owner}/${repo.name}`);
   }
-  await updateWorkspace(options.root, (current) => {
-    const next = upsertInventory(current, { ...repo, sparse }, relativePath, internal);
-    return { config: { ...next, lastSync: new Date().toISOString() }, result: undefined };
-  });
+  await updateWorkspace(
+    options.root,
+    (current) => {
+      const next = upsertInventory(current, { ...repo, sparse }, relativePath, internal);
+      return { config: { ...next, lastSync: new Date().toISOString() }, result: undefined };
+    },
+    options.env,
+  );
   return { repo, destDir, internal, preset: config.preset, progress };
 }

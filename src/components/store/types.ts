@@ -73,7 +73,16 @@ export interface FiltersState {
   archived: boolean;
 }
 
-export type HealthFilter = "all" | "dirty" | "ahead" | "behind" | "pinned" | "local" | "uncloned";
+export type HealthFilter =
+  | "all"
+  | "dirty"
+  | "ahead"
+  | "behind"
+  | "pinned"
+  | "local"
+  | "uncloned"
+  | "missing"
+  | "tracked";
 
 export const HEALTH_FILTERS: readonly HealthFilter[] = [
   "all",
@@ -93,6 +102,7 @@ export type RightPaneTab = "activity" | "inspector" | "health";
  * Views menu, the `v`-prefix keys, `[`/`]` cycling, or the command palette.
  */
 export type ViewId =
+  | "home"
   | "cockpit"
   | "sync"
   | "gists"
@@ -179,6 +189,8 @@ export interface RepoLocalHealth {
   behind: number;
   branch: string | null;
   worktree: boolean;
+  gitChecked?: boolean;
+  conflict?: boolean;
 }
 
 export interface InspectorState {
@@ -250,6 +262,22 @@ export type ModalState =
       key: string;
     };
 
+export type GistFilter = "all" | "local-untracked" | "account-untracked";
+type DashboardValue<T> = T | "unavailable" | null;
+
+export interface DashboardData {
+  localRepos: DashboardValue<number>;
+  localGists: DashboardValue<{
+    local: number;
+    missing: number;
+    untracked: number;
+    invalid: number;
+  }>;
+  accountGists: DashboardValue<number>;
+  reorganize: DashboardValue<boolean>;
+  backups: DashboardValue<{ total: number; latest: string | null }>;
+}
+
 export interface StoreSnapshot {
   phase: "loading" | "ready" | "error";
   errorMessage: string | null;
@@ -266,6 +294,10 @@ export interface StoreSnapshot {
   filters: FiltersState;
   healthFilter: HealthFilter;
   localHealth: ReadonlyMap<string, RepoLocalHealth>;
+  gitHealthLoading: boolean;
+  dashboardInventory: number | null;
+  dashboard: DashboardData;
+  gistFilter: GistFilter;
   pinnedCount: number;
   sortKey: SortKey;
   sortDescending: boolean;

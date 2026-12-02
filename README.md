@@ -15,7 +15,7 @@ The TUI checks your current GitHub session and shows **Give star** only when you
 
 ## GitHub Gists
 
-Open **Gists** with `v j` in the dashboard and use `?` for shortcuts. Personal and all workspace syncs clone your public and secret Gists under `gists/<id>` at the workspace root. On sync, existing checkouts under `.repotruck/gists/<id>` move to the new location with their local Git history and changes. Use `repotruck sync --no-gists` to sync repositories only. Secret Gists are accessible to anyone who has their link.
+Open **Gists** with `v j` in the dashboard and use `?` for shortcuts. Personal and all workspace syncs clone your public and secret Gists under `gists/<id>` at the workspace root. On sync or during `repotruck workspaces migrate`, existing checkouts under `.repotruck/gists/<id>` move to the new location with their local Git history and changes. Use `repotruck sync --no-gists` to sync repositories only. Secret Gists are accessible to anyone who has their link.
 
 ```bash
 repotruck gist list
@@ -36,19 +36,23 @@ Run `repotruck` with no arguments and the interactive terminal UI takes over:
 repotruck
 ```
 
-Three panes share the screen. **Scope** opens on the active workspace when it has tracked repositories. Enable your personal account or an organization to bring additional GitHub repositories into the list. The **repository list** shows tracked paths relative to the workspace root, and supports live search, sorting and multi-select. A **status panel** streams everything as it happens. Every workspace operation is reachable from the keyboard:
+The startup **Dashboard** shows tracked and untracked repositories, local Git status, Gist counts, and issues that need attention. Use Tab and Enter or the mouse to open an action. Press `r` to refresh, `v h` to return to Dashboard, and `v k` for the repository **Cockpit**. The Give star action appears after GitHub verifies that your account has yet to star the project.
+
+In the Cockpit, three panes share the screen. **Scope** opens on the active workspace when it has tracked repositories. Enable your personal account or an organization to bring additional GitHub repositories into the list. The **repository list** shows tracked paths relative to the workspace root, and supports live search, sorting and multi-select. A **status panel** streams everything as it happens. Every workspace operation is reachable from the keyboard:
 
 | Key               | Action                                                                                                                                        |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Enter`           | Open the start preview — a tree of where every selected repository will land (`[clone]`, `[update]`, `[custom]`) — then `Enter` again to sync |
 | `n`               | New-repository wizard: name → source (new, or import a local directory) → owner → path → description → visibility                             |
 | `c` / `m`         | Clone a repository by URL or `owner/name` / move the highlighted repository to a custom path                                                  |
-| `u` / `D`         | Untrack (files stay on disk) / delete from disk — dashboard deletes are parked in `.repotruck/trash` and `z` undoes them                      |
+| `u` / `D`         | Untrack (files stay on disk) / delete from disk — dashboard deletes are parked in `workspace trash` and `z` undoes them                      |
 | `R`               | Reorganize: pick a preset, preview the move plan, apply                                                                                       |
 | `w` / `d`         | Switch between remembered workspaces / set the default root                                                                                   |
-| `o` / `r` / `i`   | Open in an app (claude, cursor, vscode, …) / set an alias / inspect repository details                                                        |
+| `o` / `r` / `i`   | Open in an app, file manager or terminal / set an alias / inspect repository details                                                        |
 | `/` `s` `S` `a`   | Search, cycle sort, flip sort direction, select all                                                                                           |
 | `Tab` / `?` / `q` | Cycle pane focus / full shortcut list / quit (double-`q` while a sync runs)                                                                   |
+
+The Open menu groups detected editors, agents, Git clients and your `apps.json` entries. Use `repotruck open <repo> file-manager` for the native file manager or `repotruck open <repo> terminal` for a new terminal window. In an interactive session without a graphical terminal, Repotruck opens a shell in the current terminal. Run `exit` to return to the TUI.
 
 The mouse works too — the wheel scrolls, a click focuses and moves the cursor. Themes: `default`, `light` and `contrast`. The dashboard needs Node.js >= 26.4 with `--experimental-ffi` or Bun >= 1.3.14; everything below runs headless on Node.js >= 20.
 
@@ -61,6 +65,7 @@ The `categorized` preset groups forks by the GitHub account they were forked fro
 <summary><b>Screenshots</b> — every page, modal and dialog (auto-captured from the TUI with mock data; regenerate with <code>bun run shots:gen</code>)</summary>
 
   <h4>Cockpit</h4>
+    <p><sub><b>Dashboard</b> — startup view · workspace counts, attention and quick actions</sub><br /><img src="website/public/screenshots/dashboard.svg" alt="Dashboard — startup view · workspace counts, attention and quick actions" width="880" /></p>
     <p><sub><b>Cockpit</b> — scope sidebar · live repository list · activity panel</sub><br /><img src="website/public/screenshots/cockpit.svg" alt="Cockpit — scope sidebar · live repository list · activity panel" width="880" /></p>
     <p><sub><b>Inspector</b> — right pane tab [2]: live git state of the cursor repo</sub><br /><img src="website/public/screenshots/cockpit-inspector.svg" alt="Inspector — right pane tab [2]: live git state of the cursor repo" width="880" /></p>
     <p><sub><b>Health & Doctor</b> — right pane tab [3]: workspace stats and doctor checks</sub><br /><img src="website/public/screenshots/cockpit-health.svg" alt="Health & Doctor — right pane tab [3]: workspace stats and doctor checks" width="880" /></p>
@@ -99,7 +104,7 @@ The `categorized` preset groups forks by the GitHub account they were forked fro
     <p><sub><b>Edit Gist</b> — e on an owned Gist — edit the description and switch between files</sub><br /><img src="website/public/screenshots/gist-edit.svg" alt="Edit Gist — e on an owned Gist — edit the description and switch between files" width="880" /></p>
     <p><sub><b>Move</b> — m — custom path, undoable with z</sub><br /><img src="website/public/screenshots/move-modal.svg" alt="Move — m — custom path, undoable with z" width="880" /></p>
     <p><sub><b>Alias</b> — r — short names usable everywhere</sub><br /><img src="website/public/screenshots/alias-modal.svg" alt="Alias — r — short names usable everywhere" width="880" /></p>
-    <p><sub><b>Open in app</b> — o — detected editors and agent CLIs</sub><br /><img src="website/public/screenshots/open-modal.svg" alt="Open in app — o — detected editors and agent CLIs" width="880" /></p>
+    <p><sub><b>Open in app</b> — o — file manager, terminal, editors, agents and Git clients</sub><br /><img src="website/public/screenshots/open-modal.svg" alt="Open in app — o — file manager, terminal, editors, agents and Git clients" width="880" /></p>
     <p><sub><b>Details</b> — i — GitHub metadata plus local git state</sub><br /><img src="website/public/screenshots/detail-modal.svg" alt="Details — i — GitHub metadata plus local git state" width="880" /></p>
     <p><sub><b>Reorganize</b> — R — preset picker with a live dry-run preview</sub><br /><img src="website/public/screenshots/reorganize-modal.svg" alt="Reorganize — R — preset picker with a live dry-run preview" width="880" /></p>
     <p><sub><b>Worktree manager</b> — W — per-repo linked worktrees</sub><br /><img src="website/public/screenshots/worktree-modal.svg" alt="Worktree manager — W — per-repo linked worktrees" width="880" /></p>
@@ -107,7 +112,7 @@ The `categorized` preset groups forks by the GitHub account they were forked fro
     <p><sub><b>Default root</b> — d — show and set the fallback workspace root</sub><br /><img src="website/public/screenshots/root-modal.svg" alt="Default root — d — show and set the fallback workspace root" width="880" /></p>
     <p><sub><b>Device-flow login</b> — auth login — non-blocking URL + code while polling</sub><br /><img src="website/public/screenshots/device-flow.svg" alt="Device-flow login — auth login — non-blocking URL + code while polling" width="880" /></p>
     <p><sub><b>Permanent delete</b> — delete --yes — armed only by typing the repository name</sub><br /><img src="website/public/screenshots/permanent-delete.svg" alt="Permanent delete — delete --yes — armed only by typing the repository name" width="880" /></p>
-    <p><sub><b>Delete to trash</b> — D — y/n confirm, parked in .repotruck/trash (z undoes)</sub><br /><img src="website/public/screenshots/confirm-delete.svg" alt="Delete to trash — D — y/n confirm, parked in .repotruck/trash (z undoes)" width="880" /></p>
+    <p><sub><b>Delete to trash</b> — D — y/n confirm, parked in workspace trash (z undoes)</sub><br /><img src="website/public/screenshots/confirm-delete.svg" alt="Delete to trash — D — y/n confirm, parked in workspace trash (z undoes)" width="880" /></p>
 
 </details>
 <!-- screenshots:end -->
@@ -217,6 +222,8 @@ The central `repotruck.json` inventory records repository paths, GitHub descript
 | Linux | `~/.repotruck` |
 | Windows | `%LOCALAPPDATA%\repotruck` |
 | macOS | `~/Library/Application Support/repotruck` |
+
+Workspace snapshots, trash, search indexes, recoverable operations, and locks are stored in the application data directory. Per-workspace data lives under `workspaces/<id>/`. The ID is derived from the canonical workspace path. Run `repotruck workspaces migrate [path]` to relocate legacy state and move old Gist checkouts into `gists/<id>` without contacting GitHub. The migration preserves unrecognized entries and reports conflicts.
 
 Use `repotruck workspaces add <absolute-path>` to create or register a workspace and `repotruck root <absolute-path>` to choose the default. The TUI's `w` picker offers the same controls. When run without an explicit workspace path, Repotruck uses that default from any directory. Commands that accept `--dir` can select a different workspace for a single invocation.
 

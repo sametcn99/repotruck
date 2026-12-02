@@ -409,7 +409,7 @@ describe("acceptance: modal actions through native terminal input", () => {
       await settle(setup);
       setup.mockInput.pressArrow("down");
       await settle(setup);
-      expect(norm(setup.captureCharFrame())).toContain("> terminal");
+      expect(norm(setup.captureCharFrame())).toContain("> Custom · terminal");
       await clickText(setup, "[ Open ]");
       expect(suspended).toBe(1);
       expect(spawned).toHaveLength(1);

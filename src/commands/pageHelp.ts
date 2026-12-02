@@ -4,10 +4,17 @@ import type { HelpRow } from "./helpData.ts";
 const LIST_MOVEMENT: HelpRow = ["↑ / ↓, j / k", "Move through rows"];
 
 export const PAGE_SHORTCUTS: Record<Exclude<ViewId, "cockpit">, readonly HelpRow[]> = {
+  home: [
+    ["Tab / Shift+Tab", "Move between dashboard actions"],
+    ["Enter", "Open the focused action"],
+    ["r", "Refresh workspace and GitHub status"],
+    ["s", "Give Repotruck a star when available"],
+    ["v k", "Open the repository cockpit"],
+  ],
   about: [
     ["s / Enter", "Give the project a GitHub star when not already starred"],
     ["r", "Refresh GitHub star status"],
-    ["Esc", "Return to Cockpit"],
+    ["Esc", "Return to Dashboard"],
     ["repotruck --about", "Show application information in the CLI"],
   ],
   sync: [
@@ -22,12 +29,13 @@ export const PAGE_SHORTCUTS: Record<Exclude<ViewId, "cockpit">, readonly HelpRow
   gists: [
     LIST_MOVEMENT,
     ["/ / Space", "Search / select a Gist"],
+    ["f", "Cycle all, local untracked, and account untracked"],
     ["s / a / c", "Sync selection / sync all / add a Gist by link"],
     ["Enter / n / e", "Details / create / edit on GitHub"],
     ["o / p / d / r", "Open locally / push commits / confirm deletion / refresh"],
     ["Tab / Ctrl+↑↓", "Move editor focus / switch files"],
     ["Ctrl+N / Ctrl+D / Ctrl+P / Ctrl+S", "Add file / remove file / toggle visibility / save"],
-    ["Esc", "Close the current Gist form or return to Cockpit"],
+    ["Esc", "Close the current Gist form or return to Dashboard"],
   ],
   discover: [
     ["Enter", "Edit query / submit while editing"],
@@ -103,7 +111,7 @@ export const PAGE_SHORTCUTS: Record<Exclude<ViewId, "cockpit">, readonly HelpRow
     ["s", "Scan the workspace for linked worktrees"],
     LIST_MOVEMENT,
     ["Enter", "Manage worktrees for the highlighted repository"],
-    ["v h, W", "Manage worktrees from the cockpit list"],
+    ["v k, W", "Manage worktrees from the cockpit list"],
     ["Tab / Shift+Tab", "Move focus in the worktree window"],
     ["Del", "Remove highlighted linked worktree"],
   ],

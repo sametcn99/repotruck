@@ -11,6 +11,7 @@ import { StatusPanel } from "./StatusPanel.tsx";
 import type { StatusPhase, Store } from "./store.ts";
 import { theme } from "./theme.ts";
 import { ViewMenuBar, ViewMenuDropdown } from "./ViewMenu.tsx";
+import { HomeView } from "./views/HomeView.tsx";
 import { VIEW_BY_ID } from "./views/viewRegistry.ts";
 import { WorkspaceSkeleton } from "./WorkspaceSkeleton.tsx";
 import {
@@ -191,9 +192,19 @@ export function Dashboard({
           {buildHeaderLine(width, inlineNotice?.text ?? header)}
         </text>
       </box>
-      {snapshot.phase === "loading" ? (
+      {snapshot.view === "home" && (
+        <box
+          visible={shellVisible && snapshot.dialog === null}
+          flexGrow={1}
+          flexDirection="column"
+          minHeight={0}
+        >
+          <HomeView key={snapshot.root} store={store} width={width} />
+        </box>
+      )}
+      {snapshot.view !== "home" && snapshot.phase === "loading" && snapshot.modal === null ? (
         <WorkspaceSkeleton width={width} height={height} preset={snapshot.preset} />
-      ) : snapshot.phase === "error" ? (
+      ) : snapshot.view !== "home" && snapshot.phase === "error" && snapshot.modal === null ? (
         <box flexGrow={1} flexDirection="column" padding={1} gap={1}>
           <text fg={theme.error()}>{snapshot.errorMessage ?? "unknown error"}</text>
           <box flexDirection="row" flexWrap="wrap" gap={3}>
@@ -308,12 +319,12 @@ export function Dashboard({
           </box>
         </box>
       ) : null}
-      {snapshot.phase === "ready" && snapshot.view !== "cockpit" ? (
+      {snapshot.phase === "ready" && snapshot.view !== "cockpit" && snapshot.view !== "home" ? (
         <box flexDirection="row" flexGrow={1} visible={shellVisible && snapshot.dialog === null}>
           {renderPage(snapshot.view, store, width, height, showToastBand && notice !== null)}
         </box>
       ) : null}
-      {snapshot.phase === "ready" &&
+      {(snapshot.phase === "ready" || snapshot.view === "home") &&
       snapshot.dialog === null &&
       snapshot.modal !== null &&
       !(snapshot.view === "cockpit" && snapshot.modal.type === "search")

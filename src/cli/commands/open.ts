@@ -6,15 +6,19 @@ import {
   resolveRepoRef,
   runAppInRepo,
 } from "../../services/launcher.ts";
+import { unavailableLaunchTarget } from "../../services/platformLaunchers.ts";
 import { loadWorkspace } from "../../services/workspace.ts";
 import { type CliContext, exitFail, requireExistingRoot, runAction } from "../shared.ts";
 
 export function register(program: Command, _ctx: CliContext): void {
   program
     .command("open")
-    .description("Open a tracked repository in an editor or agent app.")
+    .description("Open a tracked repository in an app, file manager, or terminal.")
     .argument("<repo>", "repository alias, workspace-relative path, or owner/name")
-    .argument("[app]", "app name (builtin, custom apps.json entry, or bare PATH executable)")
+    .argument(
+      "[app]",
+      "launch target (including file-manager and terminal), custom apps.json name, or PATH executable",
+    )
     .option(
       "-d, --dir <root>",
       "workspace root directory (default: the configured default workspace root, otherwise the OS default)",
@@ -30,7 +34,9 @@ export function register(program: Command, _ctx: CliContext): void {
             process.stdout.write("  (none — add entries to apps.json in the app config dir)\n");
           } else {
             for (const detectedApp of detected) {
-              process.stdout.write(`  ${detectedApp.name}\n`);
+              process.stdout.write(
+                `  ${detectedApp.name}${detectedApp.label ? ` — ${detectedApp.label}` : ""}\n`,
+              );
             }
           }
           process.stdout.write("usage: repotruck open <repo> <app>\n");
@@ -38,6 +44,8 @@ export function register(program: Command, _ctx: CliContext): void {
         }
         const resolved = await resolveApp(app, { env: process.env });
         if (resolved === null) {
+          const systemError = unavailableLaunchTarget(app);
+          if (systemError !== null) exitFail(systemError);
           const detected = await detectApps({ env: process.env });
           exitFail(
             `unknown app: ${app}. Available apps: ${

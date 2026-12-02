@@ -189,7 +189,7 @@ export function ReferenceSection() {
             </li>
             <li>
               Every workspace save first writes a timestamped snapshot of the previous state into{" "}
-              <code>&lt;root&gt;/.repotruck/backups/</code> (5 generations kept).
+              <code>workspaces/&lt;id&gt;/backups/</code> (5 generations kept).
             </li>
             <li>
               <code>repotruck backup list</code> shows the snapshots;{" "}
@@ -197,7 +197,7 @@ export function ReferenceSection() {
             </li>
             <li>
               Deletes initiated from the dashboard park clones in{" "}
-              <code>&lt;root&gt;/.repotruck/trash</code>; press <code>z</code> on the dashboard to
+              <code>workspaces/&lt;id&gt;/trash</code>; press <code>z</code> on the dashboard to
               undo moves and deletes immediately.
             </li>
           </ul>

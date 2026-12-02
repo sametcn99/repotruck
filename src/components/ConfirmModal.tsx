@@ -36,8 +36,8 @@ function confirmConfig(modal: ConfirmModalState, store: Store): ConfirmConfig {
       title: count > 1 ? `Delete ${count} repositories` : "Delete repository",
       message:
         count > 1
-          ? `moves ${count} repositories (starting with ${modal.key}) to .repotruck/trash (z undoes) — y/N`
-          : `moves ${modal.absPath} to .repotruck/trash (z undoes) — y/N`,
+          ? `moves ${count} repositories (starting with ${modal.key}) to workspace trash (z undoes) — y/N`
+          : `moves ${modal.absPath} to workspace trash (z undoes) — y/N`,
       detail:
         count > 1
           ? `This untracks ${count} repositories and parks their directories in the workspace trash (press z afterwards to undo). Only y confirms; anything else cancels.`

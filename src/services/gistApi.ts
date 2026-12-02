@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 import type { Octokit } from "@octokit/rest";
 import { type RateLimitRetryOptions, withRateLimitRetry } from "./rateLimit.ts";
 
@@ -160,19 +161,38 @@ export class GistApi {
     this.retry = retry;
   }
 
-  private async call<T>(read: boolean, request: () => Promise<{ data: T }>): Promise<T> {
+  private async call<T>(
+    read: boolean,
+    request: () => Promise<{ data: T }>,
+    signal?: AbortSignal,
+  ): Promise<T> {
     try {
-      const response = read ? await withRateLimitRetry(request, this.retry) : await request();
+      const retry = signal
+        ? { ...this.retry, sleep: (ms: number) => sleep(ms, undefined, { signal }) }
+        : this.retry;
+      const response = read ? await withRateLimitRetry(request, retry) : await request();
       return response.data;
     } catch (error) {
+      signal?.throwIfAborted();
       throw gistApiError(error);
     }
   }
 
-  async list(login: string): Promise<GistInfo[]> {
+  async list(login: string, signal?: AbortSignal): Promise<GistInfo[]> {
     const items: GistInfo[] = [];
     for (let page = 1; ; page++) {
-      const data = await this.call(true, () => this.request("GET /gists", { page, per_page: 100 }));
+      const data = await this.call(
+        true,
+        () => {
+          signal?.throwIfAborted();
+          return this.request("GET /gists", {
+            page,
+            per_page: 100,
+            ...(signal && { request: { signal, timeout: 10000 } }),
+          });
+        },
+        signal,
+      );
       for (const item of data) {
         const gist = gistSummary(readGist(item));
         if (gist.owner?.toLowerCase() === login.toLowerCase()) items.push(gist);

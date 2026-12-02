@@ -6,7 +6,7 @@ import { type CliContext, exitFail, requireExistingRoot, runAction } from "../sh
 export function register(program: Command, _ctx: CliContext): void {
   program
     .command("backup")
-    .description("List and restore automatic workspace snapshots (<root>/.repotruck/backups).")
+    .description("List and restore automatic workspace snapshots in application data.")
     .argument("[action]", '"list" (the default) or "restore"')
     .argument("[snapshot]", 'snapshot filename to restore (required with "restore")')
     .option(

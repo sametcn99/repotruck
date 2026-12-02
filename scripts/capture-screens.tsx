@@ -15,6 +15,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { Dashboard } from "../src/components/Dashboard.tsx";
+import { writeWorkspaceSnapshot } from "../src/services/backups.ts";
+import { loadWorkspace } from "../src/services/workspace.ts";
 import { settleRender as settle, testRender } from "../tests/helpers/render.tsx";
 import {
   buildFixtureWorkspace,
@@ -208,6 +210,23 @@ async function main(): Promise<void> {
 
   // State helpers shared by scenes.
   const snapshot = (): ReturnType<typeof store.getSnapshot> => store.getSnapshot();
+
+  await writeWorkspaceSnapshot(root, await loadWorkspace(root), {
+    now: () => new Date("2026-11-18T09:30:00.000Z"),
+  });
+  await store.scanAndAdopt(false);
+  await store.refreshDashboardLocal();
+  store.dismissToast();
+  await waitFor(() => !snapshot().gitHealthLoading);
+  await shot("dashboard", [
+    "Give star [s]",
+    "Needs attention",
+    "Quick actions",
+    "Pinned repositories",
+    "Latest snapshot",
+    "scanned",
+  ]);
+  store.setView("cockpit");
 
   // --- Cockpit -----------------------------------------------------------------
   void store.toggleOrg("acme-labs");

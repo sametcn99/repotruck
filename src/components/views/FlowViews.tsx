@@ -191,7 +191,7 @@ export function ChangelogView({
         </text>
       ) : null}
       <text fg={theme.dim()} wrapMode="none" flexShrink={0}>
-        {clampBoxLine("↑↓/jk/PgUpDn scroll · 7 7d · g 14d · m 30d · c copy · Esc cockpit", width)}
+        {clampBoxLine("↑↓/jk/PgUpDn scroll · 7 7d · g 14d · m 30d · c copy · Esc dashboard", width)}
       </text>
     </box>
   );
@@ -364,7 +364,7 @@ export function ScanAdoptView({
         )}
       </box>
       <text fg={theme.dim()} wrapMode="none" flexShrink={0}>
-        {clampBoxLine("↑↓/jk move · s scan · a adopt · p prune · Esc cockpit", effectiveWidth)}
+        {clampBoxLine("↑↓/jk move · s scan · a adopt · p prune · Esc dashboard", effectiveWidth)}
       </text>
     </box>
   );

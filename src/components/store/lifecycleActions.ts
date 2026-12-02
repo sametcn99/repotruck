@@ -13,6 +13,7 @@ import type {
   forgetRepository,
   LifecycleGithub,
 } from "../../services/lifecycle.ts";
+import { workspaceTrashDir } from "../../services/lifecycle.ts";
 import type { RunInReposOptions, RunInReposResult } from "../../services/runner.ts";
 import {
   adoptUnregisteredRepos,
@@ -23,6 +24,7 @@ import { readCustomPresets } from "../../services/settings.ts";
 import { formatDiskSize } from "../../services/stats.ts";
 import { emptyTrash } from "../../services/trash.ts";
 import { loadWorkspace, updateWorkspace } from "../../services/workspace.ts";
+import { assertWorkspacePath } from "../../services/workspacePaths.ts";
 import type {
   DeletedUndoItem,
   GithubClient,
@@ -127,6 +129,8 @@ export async function performUndoAction(
     ];
     for (const item of items) {
       const backAbs = path.join(root, ...item.relativePath.split("/"));
+      assertWorkspacePath(workspaceTrashDir(root), item.trashPath);
+      assertWorkspacePath(root, backAbs);
       moveDirImpl(item.trashPath, backAbs);
     }
     await updateWorkspace(root, (currentConfig) => {
@@ -327,7 +331,7 @@ export async function performWorkspaceMaintenanceAction(
       return;
     }
     if (kind === "trash-empty") {
-      const emptied = emptyTrash(root, options);
+      const emptied = await emptyTrash(root, options);
       pushStatus(
         "DONE",
         "[trash]",

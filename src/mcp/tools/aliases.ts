@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
 import { removeWorkspaceAlias, setWorkspaceAlias } from "../../core/aliases.ts";
 import { detectApps, resolveApp, runAppInRepo } from "../../services/launcher.ts";
+import { unavailableLaunchTarget } from "../../services/platformLaunchers.ts";
 import { runInRepos } from "../../services/runner.ts";
 import { loadWorkspace } from "../../services/workspace.ts";
 import type { ToolContext } from "../toolContext.ts";
@@ -14,7 +15,7 @@ export function registerAliasesTools(server: McpServer, ctx: ToolContext): void 
     {
       title: "Open repository in an app",
       description:
-        "Launch an application (vscode, cursor, claude, codex, gemini, aider, a custom apps.json entry, or any PATH executable) with its working directory set to a tracked repository, exactly like `repotruck open`. The app is started detached from the MCP server; the tool returns as soon as the process is launched. Resolve the repository first with repotruck_resolve_repo if you only know part of its name.",
+        "Launch an application or system target (file-manager, terminal, an editor, an agent, a Git client, a custom apps.json entry, or a PATH executable) with its working directory set to a tracked repository, exactly like `repotruck open`. The app is started detached from the MCP server; the tool returns as soon as the process is launched. Resolve the repository first with repotruck_resolve_repo if you only know part of its name.",
       annotations: { idempotentHint: true },
       inputSchema: z.object({
         repo: z
@@ -32,9 +33,11 @@ export function registerAliasesTools(server: McpServer, ctx: ToolContext): void 
       guarded(async () => {
         const root = await requireWorkspaceRoot(rootArg);
         const config = await loadWorkspace(root, undefined, env);
-        const resolved = await resolveApp(app, { env });
+        const resolved = await resolveApp(app, { env, interactive: false });
         if (resolved === null) {
-          const detected = await detectApps({ env });
+          const systemError = unavailableLaunchTarget(app);
+          if (systemError !== null) return fail(systemError);
+          const detected = await detectApps({ env, interactive: false });
           return fail(
             `unknown app: ${app}. Available apps: ${
               detected.map((item) => item.name).join(", ") || "none detected"

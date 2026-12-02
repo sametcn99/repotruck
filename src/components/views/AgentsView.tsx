@@ -349,7 +349,7 @@ export function AgentsView({
       </box>
       <text fg={theme.dim()} wrapMode="none" flexShrink={0}>
         {clampBoxLine(
-          "↑↓/jk move · Enter apply · x clear · f format · e export · m/s MCP · Esc cockpit",
+          "↑↓/jk move · Enter apply · x clear · f format · e export · m/s MCP · Esc dashboard",
           width,
         )}
       </text>

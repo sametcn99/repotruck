@@ -14,7 +14,7 @@ import {
 export function register(program: Command, _ctx: CliContext): void {
   const trashCmd = program
     .command("trash")
-    .description("Inspect, restore, or empty soft-deleted repositories (<root>/.repotruck/trash).");
+    .description("Inspect, restore, or empty soft-deleted repositories in application data.");
 
   trashCmd
     .command("list", { isDefault: true })
@@ -116,7 +116,7 @@ export function register(program: Command, _ctx: CliContext): void {
                 "trash empty",
               );
             }
-            const result = emptyTrash(root, { olderThanDays });
+            const result = await emptyTrash(root, { olderThanDays });
             if (options.json) {
               process.stdout.write(
                 `${JSON.stringify({

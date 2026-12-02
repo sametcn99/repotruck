@@ -2,7 +2,11 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { sanitizeSegment } from "../src/presets/index.ts";
-import { archiveRepository, deleteRepository } from "../src/services/lifecycle.ts";
+import {
+  archiveRepository,
+  deleteRepository,
+  workspaceTrashDir,
+} from "../src/services/lifecycle.ts";
 import { moveDir, moveRepository } from "../src/services/mover.ts";
 import { reorganizeWorkspace } from "../src/services/reorganizer.ts";
 import { emptyTrash, listTrashEntries, restoreTrashEntry } from "../src/services/trash.ts";
@@ -67,9 +71,9 @@ describe("filesystem failure contracts", () => {
         renameSync: () => {
           throw fsError("EXDEV");
         },
-        cpSync: () => {
-          mkdirSync(dest);
-          writeFileSync(path.join(dest, "partial"), "partial");
+        cpSync: (_src, staging) => {
+          mkdirSync(staging);
+          writeFileSync(path.join(String(staging), "partial"), "partial");
           throw fsError("ENOSPC");
         },
         rmSync: () => {
@@ -79,7 +83,7 @@ describe("filesystem failure contracts", () => {
     ).toThrow("partial copy remains");
     expect(readFileSync(path.join(f.repoDir, "sentinel.txt"), "utf8")).toBe("user data\n");
     expect(readFileSync(path.join(neighbour, "keep"), "utf8")).toBe("untouched");
-    expect(existsSync(path.join(dest, "partial"))).toBe(true);
+    expect(existsSync(dest)).toBe(false);
   });
 
   test.each([1, 2])(
@@ -270,7 +274,7 @@ describe("filesystem failure contracts", () => {
     await f.save();
     const stamp = Date.now();
     const now = Date.now;
-    const old = path.join(f.root, ".repotruck/trash", `acme-api-${stamp}`);
+    const old = path.join(workspaceTrashDir(f.root, f.env), `acme-api-${stamp}`);
     mkdirSync(old, { recursive: true });
     writeFileSync(path.join(old, "old.txt"), "old");
     Date.now = () => stamp;
@@ -285,8 +289,10 @@ describe("filesystem failure contracts", () => {
       expect(result.ok).toBe(true);
       expect(result.trashPath).not.toBe(old);
       expect(readFileSync(path.join(old, "old.txt"), "utf8")).toBe("old");
-      expect(listTrashEntries(f.root).length).toBe(2);
-      expect(emptyTrash(f.root, { now: stamp, olderThanDays: 1 }).removed).toEqual([]);
+      expect(listTrashEntries(f.root, f.env).length).toBe(2);
+      expect(
+        (await emptyTrash(f.root, { now: stamp, olderThanDays: 1, env: f.env })).removed,
+      ).toEqual([]);
     } finally {
       Date.now = now;
     }

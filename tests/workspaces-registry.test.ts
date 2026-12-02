@@ -392,7 +392,7 @@ describe("restoreWorkspaceSnapshot", () => {
       },
     ];
     await writeWorkspaceConfig(root, original, env);
-    const snapshotFile = await writeWorkspaceSnapshot(root, original);
+    const snapshotFile = await writeWorkspaceSnapshot(root, original, { env });
 
     const mutated = defaultConfig(root, "flat-by-owner");
     await writeWorkspaceConfig(root, mutated, env);

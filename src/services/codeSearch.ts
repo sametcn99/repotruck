@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Stats } from "node:fs";
+import { existsSync } from "node:fs";
 import { mkdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { Language, Parser } from "web-tree-sitter";
@@ -10,7 +11,7 @@ export { extractSymbols } from "./codeSearchSymbols.ts";
 
 import { BoundedRegex } from "./codeSearchRegex.ts";
 import { walkSourceFiles } from "./codeSearchWalk.ts";
-import type { RepotruckConfig } from "./config.ts";
+import type { EnvLike, RepotruckConfig } from "./config.ts";
 import { distributionDirectory } from "./distribution.ts";
 import { writeFileAtomic } from "./fsUtils.ts";
 import {
@@ -23,6 +24,7 @@ import {
 } from "./grammarStore.ts";
 import { withWorkspaceLock } from "./workspaceLock.ts";
 import { workspacePath } from "./workspacePaths.ts";
+import { legacyStatePath, workspaceStatePath } from "./workspaceState.ts";
 
 export type { GrammarLang, SymbolKind } from "./codeSearchLang.ts";
 export { LANG_ALIASES, SYMBOL_KINDS } from "./codeSearchLang.ts";
@@ -124,8 +126,8 @@ export function defaultGrammarResolver(
   };
 }
 
-export function codeIndexPath(root: string): string {
-  return path.join(root, ".repotruck", "code-index.json");
+export function codeIndexPath(root: string, env?: EnvLike): string {
+  return workspaceStatePath(root, "code-index.json", env);
 }
 
 let parserInit: Promise<void> | null = null;
@@ -205,22 +207,27 @@ export function isCodeIndex(value: unknown): value is CodeIndex {
   );
 }
 
-async function readCodeIndex(root: string): Promise<CodeIndex | null> {
+async function readCodeIndex(root: string, env?: EnvLike): Promise<CodeIndex | null> {
   try {
-    const parsed: unknown = JSON.parse(await readFile(codeIndexPath(root), "utf8"));
+    const global = codeIndexPath(root, env);
+    const legacy = legacyStatePath(root, "code-index.json", env);
+    const file = existsSync(global) ? global : legacy;
+    if (file === null) return null;
+    const parsed: unknown = JSON.parse(await readFile(file, "utf8"));
     return isCodeIndex(parsed) ? parsed : null;
   } catch {
     return null;
   }
 }
 
-async function writeCodeIndex(root: string, index: CodeIndex): Promise<void> {
-  const target = codeIndexPath(root);
+async function writeCodeIndex(root: string, index: CodeIndex, env?: EnvLike): Promise<void> {
+  const target = codeIndexPath(root, env);
   await mkdir(path.dirname(target), { recursive: true });
   await writeFileAtomic(target, `${JSON.stringify(index, null, 2)}\n`);
 }
 
 export interface BuildCodeIndexOptions {
+  env?: EnvLike;
   root: string;
   config: RepotruckConfig;
   resolver?: GrammarResolver;
@@ -231,7 +238,7 @@ export interface BuildCodeIndexOptions {
 export async function buildCodeIndex(
   options: BuildCodeIndexOptions,
 ): Promise<{ index: CodeIndex; stats: CodeIndexStats }> {
-  const directory = await workspacePath(options.root, ".repotruck");
+  const directory = path.dirname(codeIndexPath(options.root, options.env));
   return withWorkspaceLock(() => buildCodeIndexUnlocked(options), {
     env: { REPOTRUCK_CONFIG_DIR: directory },
     lockName: "code-index",
@@ -246,8 +253,9 @@ async function buildCodeIndexUnlocked(
     options.resolver ??
     defaultGrammarResolver(undefined, {
       offline: options.offline,
+      env: options.env,
     });
-  const previous = options.force === true ? null : await readCodeIndex(options.root);
+  const previous = options.force === true ? null : await readCodeIndex(options.root, options.env);
   const previousByPath = new Map((previous?.files ?? []).map((file) => [file.path, file]));
   const languages = new Map<GrammarLang, Language | null>();
   const grammarsSeen = new Set<GrammarLang>();
@@ -354,7 +362,7 @@ async function buildCodeIndexUnlocked(
     grammars: [...grammarsSeen].sort(),
     files,
   };
-  await writeCodeIndex(options.root, index);
+  await writeCodeIndex(options.root, index, options.env);
 
   return {
     index,
@@ -371,6 +379,7 @@ async function buildCodeIndexUnlocked(
 }
 
 export interface SearchCodeOptions {
+  env?: EnvLike;
   root: string;
   config: RepotruckConfig;
   pattern: string;
@@ -491,6 +500,7 @@ export async function searchCode(options: SearchCodeOptions): Promise<CodeSearch
     resolver: options.resolver,
     force: options.rebuild === true,
     offline: options.offline,
+    env: options.env,
   });
   const index = built.index;
   const stats = built.stats;
@@ -540,12 +550,11 @@ export async function searchCode(options: SearchCodeOptions): Promise<CodeSearch
 export async function refreshCodeIndexIfPresent(
   root: string,
   config: RepotruckConfig,
+  env?: EnvLike,
 ): Promise<boolean> {
-  try {
-    await stat(codeIndexPath(root));
-  } catch {
-    return false;
-  }
-  await buildCodeIndex({ root, config });
+  const global = codeIndexPath(root, env);
+  const legacy = legacyStatePath(root, "code-index.json", env);
+  if (!existsSync(global) && (legacy === null || !existsSync(legacy))) return false;
+  await buildCodeIndex({ root, config, env });
   return true;
 }

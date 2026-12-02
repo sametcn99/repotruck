@@ -1,7 +1,16 @@
 // Runs with the target Node runtime against an installed package, from a clean cwd.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -88,8 +97,14 @@ try {
     writeFileSync(path.join(root, relativePath, file), content);
   const search = JSON.parse(run("search-code", "fixture", "--offline", "--dir", root, "--json"));
   assert.equal(search.matches.length, 6);
+  const physicalRoot = realpathSync.native(root);
+  const workspaceId = createHash("sha256")
+    .update(process.platform === "win32" ? physicalRoot.toLowerCase() : physicalRoot)
+    .digest("hex");
+  assert.equal(existsSync(path.join(root, ".repotruck")), false);
   assert.equal(
-    JSON.parse(readFileSync(path.join(root, ".repotruck/code-index.json"))).grammars.length,
+    JSON.parse(readFileSync(path.join(configDir, "workspaces", workspaceId, "code-index.json")))
+      .grammars.length,
     6,
   );
   const regex = JSON.parse(

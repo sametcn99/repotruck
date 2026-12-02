@@ -172,10 +172,10 @@ export async function updateWorkspace<T = void>(
       const { config: nextConfig, result } = await mutate(baseConfig);
 
       const resolved: RepotruckConfig = { ...nextConfig, root };
-      await prepareAgentsUpdate(root);
+      await prepareAgentsUpdate(root, env);
       await (deps.writeConfig ?? writeWorkspaceConfig)(root, resolved, env);
       try {
-        await (deps.writeMap ?? regenerateWorkspaceMap)(root, resolved);
+        await (deps.writeMap ?? regenerateWorkspaceMap)(root, resolved, undefined, env);
       } catch (error) {
         throw new Error(
           `inventory saved but AGENTS.md regeneration failed (${firstErrorLine(error)}); retry to recover the workspace map`,
@@ -216,11 +216,11 @@ export async function loadWorkspace(
     );
   }
   if (central !== null) {
-    if (existsSync(agentsRecoveryPath(root))) {
+    if (existsSync(agentsRecoveryPath(root, env))) {
       return await withWorkspaceLock(
         async () => {
           const fresh = (await readWorkspaceConfig(root, env)) ?? central;
-          await recoverWorkspaceMap(root, fresh);
+          await recoverWorkspaceMap(root, fresh, env);
           return presetOverride === undefined ? fresh : { ...fresh, preset: presetOverride };
         },
         { env },
@@ -354,6 +354,7 @@ export async function syncRepos(options: SyncReposOptions): Promise<SyncReposRes
             stash: options.stash,
             divergence: options.divergence,
             sparse: tracked?.sparse,
+            env: options.env,
           },
           emit,
         );

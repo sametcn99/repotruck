@@ -29,8 +29,8 @@
 <text x="12.0" y="128" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="20.4" y="128" fill="rgb(255,255,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs"> </text>
 <text x="28.8" y="128" fill="rgb(110,118,129)" textLength="394.8" lengthAdjust="spacingAndGlyphs">System · about Repotruck and its GitHub project</text>
-<text x="423.6" y="128" fill="rgb(255,255,255)" textLength="806.4" lengthAdjust="spacingAndGlyphs">                                                                                                </text>
-<text x="1230.0" y="128" fill="rgb(110,118,129)" textLength="109.2" lengthAdjust="spacingAndGlyphs">[Esc] Cockpit</text>
+<text x="423.6" y="128" fill="rgb(255,255,255)" textLength="789.6" lengthAdjust="spacingAndGlyphs">                                                                                              </text>
+<text x="1213.2" y="128" fill="rgb(110,118,129)" textLength="126.0" lengthAdjust="spacingAndGlyphs">[Esc] Dashboard</text>
 <text x="1339.2" y="128" fill="rgb(255,255,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs"> </text>
 <text x="1347.6" y="128" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="145" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
@@ -92,8 +92,8 @@
 <text x="1347.6" y="349" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="366" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="20.4" y="366" fill="rgb(255,255,255)" textLength="16.8" lengthAdjust="spacingAndGlyphs">  </text>
-<text x="37.2" y="366" fill="rgb(139,148,158)" textLength="394.8" lengthAdjust="spacingAndGlyphs">CLI: repotruck --about · Esc returns to Cockpit</text>
-<text x="432.0" y="366" fill="rgb(255,255,255)" textLength="915.6" lengthAdjust="spacingAndGlyphs">                                                                                                             </text>
+<text x="37.2" y="366" fill="rgb(139,148,158)" textLength="411.6" lengthAdjust="spacingAndGlyphs">CLI: repotruck --about · Esc returns to Dashboard</text>
+<text x="448.8" y="366" fill="rgb(255,255,255)" textLength="898.8" lengthAdjust="spacingAndGlyphs">                                                                                                           </text>
 <text x="1347.6" y="366" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="383" fill="rgb(210,168,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="20.4" y="383" fill="rgb(255,255,255)" textLength="1327.2" lengthAdjust="spacingAndGlyphs">                                                                                                                                                              </text>

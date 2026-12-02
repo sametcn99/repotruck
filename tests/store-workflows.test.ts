@@ -34,6 +34,7 @@ import {
 } from "../src/components/store/modalWorkflows.ts";
 import { Store, type StoreDeps } from "../src/components/store.ts";
 import type { RepoInfo } from "../src/services/github.ts";
+import { workspaceTrashDir } from "../src/services/lifecycle.ts";
 import { moveRepository } from "../src/services/mover.ts";
 import { readSettings, settingsPath } from "../src/services/settings.ts";
 import { writeWorkspaceConfig } from "../src/services/workspaceRegistry.ts";
@@ -689,17 +690,26 @@ describe("lifecycleActions unit tests", () => {
         pushStatus,
       );
       // Batch delete undo
+      const trash = workspaceTrashDir(root);
       await performUndoAction(
         root,
         {
           type: "delete",
           key: "acme/api",
           relativePath: "acme/source/api",
-          trashPath: "/tmp/trash/api",
+          trashPath: path.join(trash, "api"),
           config: cfg,
           batch: [
-            { key: "acme/api", relativePath: "acme/source/api", trashPath: "/tmp/trash/api" },
-            { key: "acme/web", relativePath: "acme/source/web", trashPath: "/tmp/trash/web" },
+            {
+              key: "acme/api",
+              relativePath: "acme/source/api",
+              trashPath: path.join(trash, "api"),
+            },
+            {
+              key: "acme/web",
+              relativePath: "acme/source/web",
+              trashPath: path.join(trash, "web"),
+            },
           ],
         },
         (s, d) => moveCalls.push([s, d]),

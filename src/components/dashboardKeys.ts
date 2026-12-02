@@ -94,7 +94,10 @@ export function useDashboardKeys(
     if (current.phase === "error") {
       if (key.name === "q") handleQuit();
       else if (key.name === "o") void store.enterOfflineMode();
-      else if (key.name === "r") void store.init();
+      else if (key.name === "r") {
+        key.stopPropagation();
+        void store.init();
+      }
       return;
     }
     if (current.phase !== "ready") {
@@ -143,10 +146,16 @@ export function useDashboardKeys(
     if (editing) return;
 
     if (key.name === "escape" && current.view === "gists") return;
-    if (key.name === "escape" && current.view !== "cockpit") {
+    if (key.name === "escape" && current.view === "cockpit" && current.search !== null) {
       key.stopPropagation();
       viewPrefixRef.current = 0;
-      store.setView("cockpit");
+      store.clearSearch();
+      return;
+    }
+    if (key.name === "escape" && current.view !== "home") {
+      key.stopPropagation();
+      viewPrefixRef.current = 0;
+      store.setView("home");
       return;
     }
     if (key.sequence === "[" || key.sequence === "]") {
@@ -193,6 +202,11 @@ export function useDashboardKeys(
     if (isPlainLetter(key, "q")) {
       key.stopPropagation();
       handleQuit();
+      return;
+    }
+    if (current.view === "home" && isPlainLetter(key, "x") && current.updateToast !== null) {
+      key.stopPropagation();
+      store.dismissUpdateToast();
       return;
     }
     // Pages own their keyboard surface (like modals do); only the shell
@@ -325,10 +339,6 @@ export function useDashboardKeys(
     }
     if (isKey(key, "/")) {
       store.openSearchModal();
-      return;
-    }
-    if (key.name === "escape") {
-      store.clearSearch();
       return;
     }
     if (current.focus === "sidebar") {

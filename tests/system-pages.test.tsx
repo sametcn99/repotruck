@@ -195,6 +195,7 @@ describe("t10 settings page", () => {
     const root = makeWorkspace("rt-settings-slow-init-");
     const auth = Promise.withResolvers<{ token: string; method: "gh-cli" }>();
     const store = makeStore(root, { auth: () => auth.promise });
+    store.setView("cockpit");
     const setup = await testRender(
       <Dashboard store={store} onQuit={() => {}} onSuspendAndRun={async () => {}} />,
       { width: 120, height: 40, exitOnCtrlC: false },
@@ -317,6 +318,7 @@ describe("t13 context menu", () => {
   test("opens on cursor row, actions focus the target, Esc closes", async () => {
     const root = makeWorkspace("rt-ctx-view-");
     const store = makeStore(root);
+    store.setView("cockpit");
     const setup = await testRender(
       <Dashboard store={store} onQuit={() => {}} onSuspendAndRun={async () => {}} />,
       { width: 120, height: 40, exitOnCtrlC: false },

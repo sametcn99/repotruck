@@ -62,11 +62,13 @@ const IGNORED_DIRS = new Set([
 export async function scanLocalCheckouts(
   root: string,
   maxDepth = MAX_SCAN_DEPTH,
+  signal?: AbortSignal,
 ): Promise<LocalCheckout[]> {
   const found: LocalCheckout[] = [];
   const resolvedRoot = path.resolve(root);
 
   const walk = async (dir: string, depth: number): Promise<void> => {
+    signal?.throwIfAborted();
     if (depth > maxDepth) return;
     let items: Dirent[];
     try {
@@ -75,6 +77,7 @@ export async function scanLocalCheckouts(
       return;
     }
     for (const item of items) {
+      signal?.throwIfAborted();
       if (!item.isDirectory()) continue;
       if (IGNORED_DIRS.has(item.name) || item.name.startsWith(".")) continue;
       const full = path.join(dir, item.name);
@@ -123,8 +126,9 @@ export async function scanForRepos(
   root: string,
   maxDepth = MAX_SCAN_DEPTH,
   hosts: readonly string[] = [GITHUB_HOST],
+  signal?: AbortSignal,
 ): Promise<DiscoveredRepo[]> {
-  const checkouts = await scanLocalCheckouts(root, maxDepth);
+  const checkouts = await scanLocalCheckouts(root, maxDepth, signal);
   return checkouts
     .map((checkout) => identifyCheckout(checkout, hosts))
     .filter((repo) => repo !== null);
@@ -134,8 +138,9 @@ export async function scanWorkspaceRepos(
   root: string,
   config: RepotruckConfig,
   hosts: readonly string[] = [GITHUB_HOST],
+  signal?: AbortSignal,
 ): Promise<ScanResult> {
-  const discovered = await scanForRepos(root, MAX_SCAN_DEPTH, hosts);
+  const discovered = await scanForRepos(root, MAX_SCAN_DEPTH, hosts, signal);
   const tracked: DiscoveredRepo[] = [];
   const unregistered: DiscoveredRepo[] = [];
 

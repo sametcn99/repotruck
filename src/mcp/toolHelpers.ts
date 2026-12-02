@@ -8,7 +8,7 @@ import { AuthError } from "../services/auth.ts";
 import { firstErrorLine } from "../services/cloner.ts";
 import type { RepoInventoryEntry, RepotruckConfig } from "../services/config.ts";
 import { GIST_ID_PATTERN } from "../services/gistApi.ts";
-import { GIST_CHECKOUT_DIR, GIST_LOCK_DIR, LEGACY_GIST_CHECKOUT_DIR } from "../services/gistGit.ts";
+import { GIST_CHECKOUT_DIR, LEGACY_GIST_CHECKOUT_DIR } from "../services/gistGit.ts";
 
 export { detachedSpawnImpl } from "../services/launcher.ts";
 
@@ -160,7 +160,8 @@ export function workspaceTreeText(root: string): Promise<string> {
         const name = item.name.toLowerCase();
         const relative = parent ? `${parent}/${name}` : name;
         if (name === ".git" || name === "node_modules") return false;
-        if (relative === LEGACY_GIST_CHECKOUT_DIR || relative === GIST_LOCK_DIR) return false;
+        if (relative === LEGACY_GIST_CHECKOUT_DIR || relative === ".repotruck/gist-locks")
+          return false;
         return (
           parent !== GIST_CHECKOUT_DIR ||
           (!GIST_ID_PATTERN.test(name) && !name.startsWith(".repotruck-"))

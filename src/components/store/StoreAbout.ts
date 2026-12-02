@@ -3,7 +3,7 @@ import { StoreCore } from "./StoreCore.ts";
 export class StoreAbout extends StoreCore {
   cancelProjectStar = (): void => this.operations.cancel("project-star");
 
-  refreshProjectStar = async (): Promise<void> => {
+  refreshProjectStar = async (keepConfirmed = false): Promise<void> => {
     if (this.operations.has("project-star")) return;
     const github = this.github;
     if (this.state.offline || this.state.phase !== "ready" || github === null) {
@@ -25,7 +25,8 @@ export class StoreAbout extends StoreCore {
       return;
     }
     const operation = this.workspaceOperation("project-star");
-    operation.set({ projectStar: { status: "checking", message: null } });
+    if (!keepConfirmed || this.state.projectStar.status !== "starred")
+      operation.set({ projectStar: { status: "checking", message: null } });
     try {
       const starred = await github.isProjectStarred(operation.signal);
       if (this.github !== github) return;

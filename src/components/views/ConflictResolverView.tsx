@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import type { Store } from "../store.ts";
+import type { Store, StoreSnapshot } from "../store.ts";
 import { theme } from "../theme.ts";
 import { PaneTabs } from "../ui/PaneTabs.tsx";
 import { clampBoxLine, scrollSlice, visibleSlice } from "../windowing.ts";
@@ -40,7 +40,7 @@ export function ConflictResolverView({
     );
   }, []);
 
-  const failed = snapshot.statuses.filter((entry) => entry.phase === "FAILED").slice(-12);
+  const failed = conflictEntries(snapshot);
   const compact = height < 16;
   const failedCap = Math.max(1, compact ? height - 5 : Math.floor((height - 8) / 2));
   const outputCap = Math.max(
@@ -164,7 +164,7 @@ export function ConflictResolverView({
         </text>
         {failed.length === 0 ? (
           <text fg={theme.dim()} wrapMode="none" flexShrink={0}>
-            {"  none — last sync was clean"}
+            {"  No active Git operations or recent failures"}
           </text>
         ) : (
           visibleFailed.map((entry, offset) => {
@@ -172,7 +172,7 @@ export function ConflictResolverView({
             const isCursor = focused && pane === "failures" && idx === clampedCursor;
             return (
               <text
-                key={`${entry.id}`}
+                key={entry.key.toLowerCase()}
                 fg={isCursor ? theme.cursorFg() : theme.error()}
                 bg={isCursor ? theme.cursorBg() : undefined}
                 wrapMode="none"
@@ -249,16 +249,26 @@ export function ConflictResolverView({
   );
 }
 
+function conflictEntries(snapshot: StoreSnapshot) {
+  const entries = new Map<string, { key: string; message: string | null }>();
+  for (const status of snapshot.statuses.filter((entry) => entry.phase === "FAILED").slice(-12))
+    entries.set(status.key.toLowerCase(), { key: status.key, message: status.message ?? null });
+  for (const [key, health] of snapshot.localHealth) {
+    if (health.conflict) entries.set(key, { key, message: "Git operation in progress" });
+  }
+  return [...entries.values()];
+}
+
 async function gitAll(
   store: Store,
   action: "continue" | "abort",
   setOutput: (lines: string[]) => void,
 ): Promise<void> {
   const snapshot = store.getSnapshot();
-  const failed = snapshot.statuses.filter((entry) => entry.phase === "FAILED").slice(-12);
+  const failed = conflictEntries(snapshot);
   const lines: string[] = [];
   for (const entry of failed) {
-    const health = snapshot.localHealth.get(entry.key);
+    const health = snapshot.localHealth.get(entry.key.toLowerCase());
     if (health?.relativePath == null) {
       lines.push(`${entry.key}: no local path — skipped`);
       continue;

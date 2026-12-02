@@ -10,9 +10,9 @@ import { getActualCasingOnDisk, repoKeyEquals } from "./fsUtils.ts";
 import { moveDir } from "./mover.ts";
 import {
   deleteReorganizeJournal,
+  findReorganizeJournal,
   type ReorganizeJournal,
   readReorganizeJournal,
-  reorganizeJournalPath,
   writeReorganizeJournalAtomically,
 } from "./reorganizeJournal.ts";
 import {
@@ -29,11 +29,14 @@ import {
 } from "./reorganizeRecovery.ts";
 import { scanForRepos } from "./scanner.ts";
 import { loadWorkspace, updateWorkspace } from "./workspace.ts";
+import { withWorkspaceLock } from "./workspaceLock.ts";
 import { workspacePath } from "./workspacePaths.ts";
+import { workspaceStatePath } from "./workspaceState.ts";
 import { repositoryMoveProblem } from "./worktree.ts";
 
 export {
   deleteReorganizeJournal,
+  findReorganizeJournal,
   type ReorganizeJournal,
   type ReorganizeJournalMove,
   readReorganizeJournal,
@@ -107,7 +110,7 @@ async function resumeReorganize(
 ): Promise<ReorganizeResult> {
   const existsFn = options.existsSyncImpl ?? existsSync;
   const moveFn = options.moveDirImpl ?? moveDir;
-  const journal = readReorganizeJournal(root);
+  const journal = readReorganizeJournal(root, options.env);
   if (journal === null) {
     throw new Error(`no unfinished reorganize journal found in ${root}`);
   }
@@ -252,7 +255,7 @@ async function resumeReorganize(
     journalMoveKeys.has(collision.key.toLowerCase()),
   );
   if (!hasUnrecoveredTmp && !hasFailedJournalMove && !hasCollidingJournalMove) {
-    deleteReorganizeJournal(root);
+    deleteReorganizeJournal(root, options.env);
   }
   return result;
 }
@@ -261,6 +264,20 @@ export async function reorganizeWorkspace(
   root: string,
   newPreset?: PresetRef,
   options: ReorganizeOptions = {},
+): Promise<ReorganizeResult> {
+  if (options.dryRun === true && options.resume !== true) {
+    return reorganizeWorkspaceUnlocked(root, newPreset, options);
+  }
+  return withWorkspaceLock(() => reorganizeWorkspaceUnlocked(root, newPreset, options), {
+    env: { REPOTRUCK_CONFIG_DIR: workspaceStatePath(root, "locks", options.env) },
+    lockName: "reorganize",
+  });
+}
+
+async function reorganizeWorkspaceUnlocked(
+  root: string,
+  newPreset: PresetRef | undefined,
+  options: ReorganizeOptions,
 ): Promise<ReorganizeResult> {
   const existsFn = options.existsSyncImpl ?? existsSync;
   const moveFn = options.moveDirImpl ?? moveDir;
@@ -273,7 +290,7 @@ export async function reorganizeWorkspace(
     throw new Error("preset is required for reorganization");
   }
 
-  if (existsFn(reorganizeJournalPath(root))) {
+  if (existsFn(findReorganizeJournal(root, options.env))) {
     throw new Error(
       `unfinished reorganize in progress in ${root}; run 'repotruck reorganize --resume' or 'repotruck doctor --fix'`,
     );
@@ -424,7 +441,7 @@ export async function reorganizeWorkspace(
       ...(!p.entry.tracked ? { adopted: adoptedEntry(p.entry, p.targetRel) } : {}),
     })),
   };
-  writeReorganizeJournalAtomically(root, journal);
+  writeReorganizeJournalAtomically(root, journal, options.env);
 
   for (const plan of plannedMoves) {
     const blocker = occupiedParent(plan.targetRel, occupied);
@@ -443,7 +460,7 @@ export async function reorganizeWorkspace(
         const tmpAbs = path.join(root, ...tmpRel.split("/"));
         if (journalEntry) {
           journalEntry.tmpPath = tmpRel;
-          writeReorganizeJournalAtomically(root, journal);
+          writeReorganizeJournalAtomically(root, journal, options.env);
         }
 
         moveFn(plan.srcAbs, tmpAbs);
@@ -455,7 +472,7 @@ export async function reorganizeWorkspace(
             restoreStagedMove(moveFn, tmpAbs, plan.srcAbs, plan.destAbs);
             if (journalEntry) {
               journalEntry.tmpPath = undefined;
-              writeReorganizeJournalAtomically(root, journal);
+              writeReorganizeJournalAtomically(root, journal, options.env);
             }
           } catch (rollbackError) {
             throw new Error(
@@ -468,13 +485,13 @@ export async function reorganizeWorkspace(
         if (journalEntry) {
           journalEntry.tmpPath = undefined;
           journalEntry.status = "done";
-          writeReorganizeJournalAtomically(root, journal);
+          writeReorganizeJournalAtomically(root, journal, options.env);
         }
       } else {
         moveFn(plan.srcAbs, plan.destAbs);
         if (journalEntry) {
           journalEntry.status = "done";
-          writeReorganizeJournalAtomically(root, journal);
+          writeReorganizeJournalAtomically(root, journal, options.env);
         }
       }
     } catch (error) {
@@ -563,7 +580,7 @@ export async function reorganizeWorkspace(
     journalMoveKeys.has(collision.key.toLowerCase()),
   );
   if (!hasUnrecoveredTmp && !hasFailedJournalMove && !hasCollidingJournalMove) {
-    deleteReorganizeJournal(root);
+    deleteReorganizeJournal(root, options.env);
   }
   return result;
 }

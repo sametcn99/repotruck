@@ -130,6 +130,7 @@ describe("WorkspaceSkeleton", () => {
     };
 
     const store = new Store("dummy/root", deps);
+    store.setView("cockpit");
     // Don't await init so it stays in loading phase
     const setup = await testRender(
       <Dashboard store={store} onQuit={() => {}} onSuspendAndRun={async () => {}} />,

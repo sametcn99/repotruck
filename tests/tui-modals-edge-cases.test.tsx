@@ -190,7 +190,7 @@ describe("TUI Modals Edge Cases & Omni-actions", () => {
     const viewItems = buildViewPaletteItems(snap);
     expect(viewItems.map((item) => item.id)).toEqual(VIEW_SPECS.map((spec) => `view:${spec.id}`));
     expect(viewItems.every((item) => item.category === "Go")).toBe(true);
-    expect(viewItems.find((item) => item.id === "view:cockpit")?.detail).toBe("active");
+    expect(viewItems.find((item) => item.id === "view:home")?.detail).toBe("active");
     expect(viewItems.find((item) => item.id === "view:stats")?.detail).toBeUndefined();
 
     // The merged palette carries them and fuzzy search finds them.

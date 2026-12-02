@@ -227,6 +227,7 @@ export function registerSyncTools(server: McpServer, ctx: ToolContext): void {
         const sink = progressSinkFromContext(ctx);
         let cloneStep = 0;
         const result = await cloneSingleRepository(url, {
+          env,
           root,
           github,
           userLogin,

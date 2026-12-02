@@ -1040,6 +1040,7 @@ describe("focus and snapshot immutability", () => {
     const root = tempWorkspace();
     const h = makeStore(root, []);
     await h.store.init();
+    h.store.setView("cockpit");
     expect(h.snapshot().focus).toBe("list");
     h.store.cycleFocus();
     expect(h.snapshot().focus).toBe("status");
@@ -1127,6 +1128,7 @@ describe("transient toast", () => {
   test("pushStatus in the cockpit stays toast-less (activity panel already shows it)", async () => {
     const h = makeStore(tempWorkspace());
     await h.store.init();
+    h.store.setView("cockpit");
     h.store.pushStatus("DONE", "[stats]", "stats JSON copied to clipboard");
     expect(h.snapshot().toast).toBeNull();
   });
@@ -1835,6 +1837,7 @@ describe("mouse mapping", () => {
     const root = tempWorkspace();
     const h = makeStore(root, [repo("monalisa", "alpha")]);
     await h.store.init();
+    h.store.setView("cockpit");
     const store = h.store;
 
     // [Tab] Focus at x=10, y=38

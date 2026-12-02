@@ -35,32 +35,32 @@
 <text x="1347.6" y="128" fill="rgb(247,129,102)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="145" fill="rgb(247,129,102)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="20.4" y="145" fill="rgb(255,255,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs"> </text>
-<text x="28.8" y="145" fill="rgb(110,118,129)" textLength="604.8" lengthAdjust="spacingAndGlyphs">Up/Down choose · Enter launch (dashboard resumes after) · Escape cancels</text>
-<text x="633.6" y="145" fill="rgb(255,255,255)" textLength="714.0" lengthAdjust="spacingAndGlyphs">                                                                                     </text>
+<text x="28.8" y="145" fill="rgb(110,118,129)" textLength="369.6" lengthAdjust="spacingAndGlyphs">Up/Down choose · Enter open · Escape cancels</text>
+<text x="398.4" y="145" fill="rgb(255,255,255)" textLength="949.2" lengthAdjust="spacingAndGlyphs">                                                                                                                 </text>
 <text x="1347.6" y="145" fill="rgb(247,129,102)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="162" fill="rgb(247,129,102)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="20.4" y="162" fill="rgb(255,255,255)" textLength="1327.2" lengthAdjust="spacingAndGlyphs"> Repository: devuser/primary                                                                                                                                  </text>
 <text x="1347.6" y="162" fill="rgb(247,129,102)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="179" fill="rgb(247,129,102)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="20.4" y="179" fill="rgb(255,255,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs"> </text>
-<rect x="28.8" y="165.0" width="67.2" height="17" fill="rgb(33,38,45)"/>
-<text x="28.8" y="179" fill="rgb(255,255,255)" textLength="67.2" lengthAdjust="spacingAndGlyphs">&gt; claude</text>
-<text x="96.0" y="179" fill="rgb(255,255,255)" textLength="1251.6" lengthAdjust="spacingAndGlyphs">                                                                                                                                                     </text>
+<rect x="28.8" y="165.0" width="142.8" height="17" fill="rgb(33,38,45)"/>
+<text x="28.8" y="179" fill="rgb(255,255,255)" textLength="142.8" lengthAdjust="spacingAndGlyphs">&gt; Custom · claude</text>
+<text x="171.6" y="179" fill="rgb(255,255,255)" textLength="1176.0" lengthAdjust="spacingAndGlyphs">                                                                                                                                            </text>
 <text x="1347.6" y="179" fill="rgb(247,129,102)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="196" fill="rgb(247,129,102)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="20.4" y="196" fill="rgb(255,255,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs"> </text>
-<text x="28.8" y="196" fill="rgb(201,209,217)" textLength="67.2" lengthAdjust="spacingAndGlyphs">  cursor</text>
-<text x="96.0" y="196" fill="rgb(255,255,255)" textLength="1251.6" lengthAdjust="spacingAndGlyphs">                                                                                                                                                     </text>
+<text x="28.8" y="196" fill="rgb(201,209,217)" textLength="142.8" lengthAdjust="spacingAndGlyphs">  Custom · cursor</text>
+<text x="171.6" y="196" fill="rgb(255,255,255)" textLength="1176.0" lengthAdjust="spacingAndGlyphs">                                                                                                                                            </text>
 <text x="1347.6" y="196" fill="rgb(247,129,102)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="213" fill="rgb(247,129,102)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="20.4" y="213" fill="rgb(255,255,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs"> </text>
-<text x="28.8" y="213" fill="rgb(201,209,217)" textLength="67.2" lengthAdjust="spacingAndGlyphs">  vscode</text>
-<text x="96.0" y="213" fill="rgb(255,255,255)" textLength="1251.6" lengthAdjust="spacingAndGlyphs">                                                                                                                                                     </text>
+<text x="28.8" y="213" fill="rgb(201,209,217)" textLength="142.8" lengthAdjust="spacingAndGlyphs">  Custom · vscode</text>
+<text x="171.6" y="213" fill="rgb(255,255,255)" textLength="1176.0" lengthAdjust="spacingAndGlyphs">                                                                                                                                            </text>
 <text x="1347.6" y="213" fill="rgb(247,129,102)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="230" fill="rgb(247,129,102)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="20.4" y="230" fill="rgb(255,255,255)" textLength="8.4" lengthAdjust="spacingAndGlyphs"> </text>
-<text x="28.8" y="230" fill="rgb(201,209,217)" textLength="58.8" lengthAdjust="spacingAndGlyphs">  codex</text>
-<text x="87.6" y="230" fill="rgb(255,255,255)" textLength="1260.0" lengthAdjust="spacingAndGlyphs">                                                                                                                                                      </text>
+<text x="28.8" y="230" fill="rgb(201,209,217)" textLength="134.4" lengthAdjust="spacingAndGlyphs">  Custom · codex</text>
+<text x="163.2" y="230" fill="rgb(255,255,255)" textLength="1184.4" lengthAdjust="spacingAndGlyphs">                                                                                                                                             </text>
 <text x="1347.6" y="230" fill="rgb(247,129,102)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="247" fill="rgb(247,129,102)" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="20.4" y="247" fill="rgb(255,255,255)" textLength="1327.2" lengthAdjust="spacingAndGlyphs">                                                                                                                                                              </text>

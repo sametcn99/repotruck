@@ -494,12 +494,13 @@ export const COMMAND_GROUPS: readonly CommandGroup[] = [
       },
       {
         name: "workspaces",
-        summary: "List, add, or remove registered workspaces",
+        summary: "List, add, remove, or migrate registered workspaces",
         usage: "repotruck workspaces [action] [path] [options]",
         examples: [
           "repotruck workspaces",
           "repotruck workspaces add ~/code/team",
           "repotruck workspaces remove ../old-workspace",
+          "repotruck workspaces migrate ~/code/team",
         ],
         flags: [
           {
@@ -555,11 +556,13 @@ export const COMMAND_GROUPS: readonly CommandGroup[] = [
       },
       {
         name: "open",
-        summary: "Open a repository in an editor or agent app",
+        summary: "Open a repository in an app, file manager, or terminal",
         usage: "repotruck open <repo> [app]",
         examples: [
           "repotruck open api claude",
           "repotruck open monalisa/api vscode",
+          "repotruck open api file-manager",
+          "repotruck open api terminal",
           "repotruck open api",
         ],
       },

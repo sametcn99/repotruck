@@ -179,6 +179,7 @@ describe("Dashboard helpers and full keyboard surface", () => {
     const ws = makeWorkspace("rt-dash-slow-init-");
     const auth = Promise.withResolvers<{ token: string; method: "gh-cli" }>();
     const store = makeStore(ws, false, { auth: () => auth.promise });
+    store.setView("cockpit");
     const setup = await testRender(
       <Dashboard store={store} onQuit={() => {}} onSuspendAndRun={async () => {}} />,
       { width: 120, height: 36, exitOnCtrlC: false },
@@ -240,6 +241,7 @@ describe("Dashboard helpers and full keyboard surface", () => {
   test("cockpit shortcuts, view prefix (v+key, [, ]), modals, tabs, and double-q quit while running", async () => {
     const ws = makeWorkspace("rt-dash-keys-");
     const store = makeStore(ws, false);
+    store.setView("cockpit");
     let quitCount = 0;
     const setup = await testRender(
       <Dashboard
@@ -272,7 +274,9 @@ describe("Dashboard helpers and full keyboard surface", () => {
       expect(store.getSnapshot().view).not.toBe("cockpit");
       setup.mockInput.pressEscape();
       await settle(setup);
-      expect(store.getSnapshot().view).toBe("cockpit");
+      expect(store.getSnapshot().view).toBe("home");
+      store.setView("cockpit");
+      await settle(setup);
 
       setup.mockInput.pressKey("[");
       await settle(setup);
@@ -296,6 +300,8 @@ describe("Dashboard helpers and full keyboard surface", () => {
         expect(store.getSnapshot().modal).toBeNull();
       }
 
+      store.setView("cockpit");
+      await settle(setup);
       // Search & Help modal + Escape
       setup.mockInput.pressKey("/");
       await settle(setup);

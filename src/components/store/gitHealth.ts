@@ -9,7 +9,7 @@ import { runDoctor } from "../../services/doctor.ts";
 import { collectDetailedGitStatus, parsePorcelainV2 } from "../../services/gitState.ts";
 import { calculateWorkspaceStats, walkRepositoriesOnDisk } from "../../services/stats.ts";
 import { listTrashEntries } from "../../services/trash.ts";
-import { isLinkedWorktree } from "../../services/worktree.ts";
+import { inspectGitDotEntry, isLinkedWorktree } from "../../services/worktree.ts";
 import type { HealthPanelData, InspectorState, RepoLocalHealth } from "./types.ts";
 
 const execFileAsync = promisify(execFile);
@@ -56,9 +56,21 @@ export async function hydrateAsyncGitHealth(
   initialMap: ReadonlyMap<string, RepoLocalHealth>,
   isCancelled: () => boolean,
 ): Promise<Map<string, RepoLocalHealth> | null> {
-  const next = new Map(initialMap);
+  const next = new Map<string, RepoLocalHealth>(
+    [...initialMap].map(([key, health]) => [
+      key,
+      {
+        ...health,
+        gitChecked: false,
+        conflict: false,
+        dirty: false,
+        ahead: 0,
+        behind: 0,
+        branch: null,
+      },
+    ]),
+  );
   const limit = createCloneLimiter(4);
-  let changed = false;
 
   await Promise.all(
     config.repos.map((entry) =>
@@ -68,29 +80,43 @@ export async function hydrateAsyncGitHealth(
         const existing = next.get(keyLower);
         if (!existing || existing.missing) return;
         const absDir = path.join(root, ...entry.relativePath.split("/"));
-        if (!existsSync(path.join(absDir, ".git"))) return;
+        const inspection = inspectGitDotEntry(absDir);
+        if (inspection.kind === "none") return;
         try {
-          // Use `git -C <absDir>` without setting child `cwd = absDir` so Windows
-          // never locks the repository directory during concurrent move/delete.
           const { stdout } = await execFileAsync(
             "git",
-            ["-C", absDir, "status", "--porcelain=v2", "--branch", "--untracked-files=normal"],
+            [
+              "--no-optional-locks",
+              "-C",
+              absDir,
+              "status",
+              "--porcelain=v2",
+              "--branch",
+              "--untracked-files=normal",
+            ],
             { timeout: 5000, windowsHide: true },
           );
           if (isCancelled()) return;
           const parsed = parsePorcelainV2(stdout);
-          const dirty = parsed.modifiedPaths.length > 0 || parsed.untrackedPaths.length > 0;
-          const branch = parsed.branch || null;
-          if (dirty || parsed.ahead > 0 || parsed.behind > 0 || branch !== null) {
-            changed = true;
-            next.set(keyLower, {
-              ...existing,
-              dirty,
-              ahead: parsed.ahead,
-              behind: parsed.behind,
-              branch,
-            });
-          }
+          const gitDir =
+            inspection.kind === "worktree" ? inspection.gitDir : path.join(absDir, ".git");
+          const conflict =
+            /^u /m.test(stdout) ||
+            ["rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD"].some((name) =>
+              existsSync(path.join(gitDir, name)),
+            );
+          next.set(keyLower, {
+            ...existing,
+            gitChecked: true,
+            conflict,
+            dirty:
+              parsed.modifiedPaths.length > 0 ||
+              parsed.untrackedPaths.length > 0 ||
+              /^u /m.test(stdout),
+            ahead: parsed.ahead,
+            behind: parsed.behind,
+            branch: parsed.branch || null,
+          });
         } catch {
           /* ignore non-git or unreadable directories */
         }
@@ -99,7 +125,7 @@ export async function hydrateAsyncGitHealth(
   );
 
   if (isCancelled()) return null;
-  return changed ? next : null;
+  return next;
 }
 
 export async function loadRepoInspectorDetails(

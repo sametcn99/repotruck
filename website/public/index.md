@@ -9,16 +9,18 @@
 Repotruck bridges local developer filesystems and remote GitHub organizations. It is engineered to give developers and autonomous AI coding agents (Claude, Cursor, Copilot, Codex, Windsurf, Roo Code) structured, predictable, and self-documenting multi-repository workspaces.
 
 ### Key Capabilities
-- **Three Interaction Surfaces**: An interactive terminal dashboard (TUI cockpit), 32 headless CLI commands, and a 25-tool native Model Context Protocol (MCP) server.
+- **Three Interaction Surfaces**: A startup dashboard and repository cockpit, 32 headless CLI commands, and a 25-tool native Model Context Protocol (MCP) server.
 - **16 Deterministic Presets**: Organize repositories by owner, classification (`source`, `forks`, `archived`), language, or custom segment combinations.
 - **Automated AGENTS.md Maps & Rules Export**: Every workspace root receives a machine-readable directory map, repository metadata, and coding agent rules rewritten on every sync or move. Export rules to `.cursorrules`, `CLAUDE.md`, or `.github/copilot-instructions.md`.
+- **Dashboard**: Run repotruck to see tracked and untracked repositories and Gists, local Git status, and actionable workspace warnings. Use v h to return to the Dashboard and v k to open the Cockpit.
+- **Open a Repository**: From the Cockpit or the open command, choose a detected editor, agent, Git client, native file manager, or terminal. An interactive shell opens in the current terminal if a graphical terminal is unavailable.
 - **Interactive Worktree Manager**: Manage linked git worktrees without breaking `.git` pointers, scan for orphaned worktrees, and create branches via CLI and TUI (`Shift+W`).
 - **Conflict & Rebase Resolution Guide**: `sync resolve` inspects in-progress merges, cherry-picks, and rebases with step-by-step guidance and continue/abort automation.
 - **Workspace Health Scoreboard**: `stats --health` evaluates cleanliness, synchronization, focus pinning, hygiene, and doctor diagnostics with letter grades (A+ to F).
 - **Tree-sitter Symbol Search**: Fast AST symbol indexing across all repositories in the workspace for functions, classes, interfaces, types, enums, methods, and constants.
 - **Cross-Repo Conventional Changelog**: Aggregate git commits across all tracked repositories into grouped release notes in Markdown or JSON.
 - **Strict Credential Hygiene**: Zero token persistence in `.git/config` or workspace files. Clones and updates pass ephemeral in-memory credential headers with automatic error redaction.
-- **Atomic Operations & Safety**: Reorganizing layouts uses a journaled two-phase move with rollback recovery. Dashboard deletions move to `.repotruck/trash` with undo support. Automated 5-generation workspace backups.
+- **Atomic Operations & Safety**: Reorganizing layouts uses a journaled two-phase move with rollback recovery. Dashboard deletions move to `workspace trash` with undo support. Automated 5-generation workspace backups.
 
 ---
 
@@ -206,7 +208,7 @@ Stop tracking a repository and permanently remove its directory from disk. Requi
 - **Example**: `repotruck delete acme/old-api --yes`
 
 #### `repotruck trash <list|restore|purge> [repo]`
-Manage soft-deleted repositories parked in `.repotruck/trash`.
+Manage soft-deleted repositories parked in `workspace trash`.
 - **Usage**: `repotruck trash <list|restore|purge> [repo]`
 - **Flags**:
   - `--yes`: Skip confirmation for purge
@@ -361,12 +363,13 @@ Manage workspace profiles and repository pinning for focus-driven workflows.
 
 ### Group 4: Workspace Memory & Presets
 
-#### `repotruck workspaces [list|remove]`
+#### `repotruck workspaces [list|add|remove|migrate]`
 Inspect or clean up the central machine-wide workspace registry (`records.json`).
 - **Examples**:
   ```bash
   repotruck workspaces
   repotruck workspaces remove ~/old-workspace
+  repotruck workspaces migrate ~/repotruck
   ```
 
 #### `repotruck root [path] [--reset]`
@@ -388,7 +391,7 @@ Manage custom directory layout presets composed of `owner`, `category`, `languag
   ```
 
 #### `repotruck backup [list|restore <snapshot>]`
-List or restore automated workspace snapshots kept in `<root>/.repotruck/backups/` (up to 5 generations preserved). Restoring requires `--yes`.
+List or restore automated workspace snapshots kept in `the application data directory` (up to 5 generations preserved). Restoring requires `--yes`.
 - **Examples**:
   ```bash
   repotruck backup list

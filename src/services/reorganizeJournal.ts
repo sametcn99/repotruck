@@ -11,8 +11,9 @@ import {
 import path from "node:path";
 import { isPresetRef, type PresetRef } from "../presets/index.ts";
 import { firstErrorLine } from "./cloner.ts";
-import { isRepoInventoryEntry, type RepoInventoryEntry } from "./config.ts";
+import { type EnvLike, isRepoInventoryEntry, type RepoInventoryEntry } from "./config.ts";
 import { workspacePath } from "./workspacePaths.ts";
+import { legacyStatePath, workspaceStatePath } from "./workspaceState.ts";
 
 export interface ReorganizeJournalMove {
   key: string;
@@ -33,14 +34,25 @@ export interface ReorganizeJournal {
   moves: ReorganizeJournalMove[];
 }
 
-export function reorganizeJournalPath(root: string): string {
-  return workspacePath(root, ".repotruck/reorganize-journal.json");
+export function reorganizeJournalPath(root: string, env?: EnvLike): string {
+  return workspaceStatePath(root, "reorganize-journal.json", env);
 }
 
-export function writeReorganizeJournalAtomically(root: string, journal: ReorganizeJournal): void {
-  const dir = workspacePath(root, ".repotruck");
+export function findReorganizeJournal(root: string, env?: EnvLike): string {
+  const target = reorganizeJournalPath(root, env);
+  const legacy = legacyStatePath(root, "reorganize-journal.json", env);
+  if (existsSync(target) || legacy === null || !existsSync(legacy)) return target;
+  return legacy;
+}
+
+export function writeReorganizeJournalAtomically(
+  root: string,
+  journal: ReorganizeJournal,
+  env?: EnvLike,
+): void {
+  const journalPath = reorganizeJournalPath(root, env);
+  const dir = path.dirname(journalPath);
   mkdirSync(dir, { recursive: true });
-  const journalPath = reorganizeJournalPath(root);
   const tmpPath = path.join(dir, `reorganize-journal.json.tmp-${randomUUID()}`);
   try {
     writeFileSync(tmpPath, JSON.stringify(journal, null, 2), "utf8");
@@ -50,8 +62,17 @@ export function writeReorganizeJournalAtomically(root: string, journal: Reorgani
   }
 }
 
-export function readReorganizeJournal(root: string): ReorganizeJournal | null {
-  const journalPath = reorganizeJournalPath(root);
+export function readReorganizeJournal(root: string, env?: EnvLike): ReorganizeJournal | null {
+  const journalPath = findReorganizeJournal(root, env);
+  const legacy = legacyStatePath(root, "reorganize-journal.json", env);
+  if (
+    legacy !== null &&
+    legacy !== journalPath &&
+    existsSync(legacy) &&
+    !readFileSync(legacy).equals(readFileSync(journalPath))
+  ) {
+    throw new Error(`Two unfinished reorganize journals exist at ${legacy} and ${journalPath}`);
+  }
   if (!existsSync(journalPath)) return null;
   const raw = readFileSync(journalPath, "utf8");
   try {
@@ -102,13 +123,19 @@ export function readReorganizeJournal(root: string): ReorganizeJournal | null {
   }
 }
 
-export function deleteReorganizeJournal(root: string): void {
-  const journalPath = reorganizeJournalPath(root);
-  if (existsSync(journalPath)) {
-    try {
-      unlinkSync(journalPath);
-    } catch {
-      /* best effort */
-    }
+export function deleteReorganizeJournal(root: string, env?: EnvLike): void {
+  const journalPath = findReorganizeJournal(root, env);
+  const legacy = legacyStatePath(root, "reorganize-journal.json", env);
+  try {
+    if (
+      legacy !== null &&
+      legacy !== journalPath &&
+      existsSync(legacy) &&
+      readFileSync(legacy).equals(readFileSync(journalPath))
+    )
+      unlinkSync(legacy);
+    if (existsSync(journalPath)) unlinkSync(journalPath);
+  } catch {
+    /* best effort */
   }
 }

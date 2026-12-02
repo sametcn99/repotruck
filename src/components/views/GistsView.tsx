@@ -34,6 +34,13 @@ export function GistsView({
   const operation = useRef(false);
   const mounted = useRef(false);
   const online = store.hasGistSession();
+  const filter = snapshot.gistFilter;
+  const filterLabel =
+    filter === "local-untracked"
+      ? "Local untracked"
+      : filter === "account-untracked"
+        ? "Account untracked"
+        : "All Gists";
   const active =
     !snapshot.navFocused && !snapshot.modal && !snapshot.dialog && !snapshot.contextMenu;
   const needle = query.toLowerCase().trim();
@@ -66,14 +73,26 @@ export function GistsView({
   const reload = useCallback(async () => {
     const service = store.gistService();
     try {
+      if (filter === "local-untracked") {
+        const local = await service.listLocalUntracked();
+        if (mounted.current) setRows(local);
+        return;
+      }
+      if (filter === "account-untracked" && !store.hasGistSession()) {
+        if (mounted.current) setRows([]);
+        throw new Error("Sign in to GitHub.com to view account Gists");
+      }
       const result = await service.list(!store.hasGistSession());
-      if (mounted.current) setRows(result);
+      if (mounted.current)
+        setRows(filter === "account-untracked" ? result.filter((row) => !row.tracked) : result);
     } catch (error) {
-      const local = await service.list(true);
-      if (mounted.current) setRows(local);
+      if (filter === "all") {
+        const local = await service.list(true);
+        if (mounted.current) setRows(local);
+      }
       throw error;
     }
-  }, [store]);
+  }, [store, filter]);
 
   useEffect(() => {
     mounted.current = true;
@@ -165,7 +184,7 @@ export function GistsView({
 
   function open(id: string, app: string) {
     run(async () => {
-      await store.openGistInApp(id, app.trim());
+      await store.openGistInApp(id, app.trim(), filter === "local-untracked");
       if (!mounted.current) return;
       close();
       setNotice(`Opened in ${app}`);
@@ -176,10 +195,8 @@ export function GistsView({
     if (!active || mode.kind === "create" || mode.kind === "edit") return;
     if (key.name === "escape") {
       key.stopPropagation();
-      if (!busy) {
-        if (mode.kind === "list") store.setView("cockpit");
-        else close();
-      }
+      if (mode.kind === "list") store.setView("home");
+      else if (!busy) close();
       return;
     }
     if (busy) return;
@@ -199,6 +216,15 @@ export function GistsView({
     }
     if (mode.kind !== "list" || key.ctrl || key.meta) return;
     switch (key.name) {
+      case "f":
+        store.openDashboardGists(
+          filter === "all"
+            ? "local-untracked"
+            : filter === "local-untracked" && online
+              ? "account-untracked"
+              : "all",
+        );
+        break;
       case "up":
       case "k":
         setCursor(Math.max(0, rowIndex - 1));
@@ -339,16 +365,44 @@ export function GistsView({
         ) : (
           <text fg={theme.dim()} flexShrink={0}>
             {clampBoxLine(
-              `${filtered.length} Gists · ${selected.size} selected${needle ? ` · filter: ${query}` : ""}`,
+              `${filterLabel} · ${filtered.length} Gists · ${selected.size} selected${needle ? ` · filter: ${query}` : ""}`,
               width,
             )}
           </text>
         )}
+        <box flexDirection="row" gap={2} flexWrap="wrap" flexShrink={0}>
+          <text
+            fg={filter === "all" ? theme.accent() : theme.dim()}
+            onMouseDown={() => store.openDashboardGists("all")}
+          >
+            [All]
+          </text>
+          <text
+            fg={filter === "local-untracked" ? theme.accent() : theme.dim()}
+            onMouseDown={() => store.openDashboardGists("local-untracked")}
+          >
+            [Local untracked]
+          </text>
+          {online && (
+            <text
+              fg={filter === "account-untracked" ? theme.accent() : theme.dim()}
+              onMouseDown={() => store.openDashboardGists("account-untracked")}
+            >
+              [Account untracked]
+            </text>
+          )}
+        </box>
         <box flexGrow={1} flexDirection="column" minHeight={0}>
           {filtered.slice(window.start, window.end).map((item, index) => {
             const absolute = window.start + index;
             const label = item.gist?.description || item.gist?.files[0] || item.id;
-            const visibility = item.gist ? (item.gist.public ? "public" : "secret") : "tracked";
+            const visibility = item.gist
+              ? item.gist.public
+                ? "public"
+                : "secret"
+              : item.tracked
+                ? "tracked"
+                : "local";
             return (
               <text
                 key={item.id}

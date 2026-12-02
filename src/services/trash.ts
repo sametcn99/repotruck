@@ -13,6 +13,7 @@ import {
   upsertInventory,
 } from "./workspace.ts";
 import { assertWorkspacePath } from "./workspacePaths.ts";
+import { legacyStatePath } from "./workspaceState.ts";
 
 export interface TrashEntry {
   id: string;
@@ -96,9 +97,25 @@ export function parseTrashDirName(
   };
 }
 
-export function listTrashEntries(root: string): TrashEntry[] {
-  const trashRoot = workspaceTrashDir(path.resolve(root));
-  assertWorkspacePath(root, trashRoot);
+export function listTrashEntries(root: string, env?: EnvLike): TrashEntry[] {
+  const legacy = legacyStatePath(root, "trash", env);
+  const entries = readTrashDirectory(workspaceTrashDir(root, env));
+  if (legacy !== null) entries.push(...readTrashDirectory(legacy));
+  return entries.sort(
+    (a, b) => b.timestampMs - a.timestampMs || a.dirName.localeCompare(b.dirName),
+  );
+}
+
+function assertTrashEntryPath(root: string, absolute: string, env?: EnvLike) {
+  const directory = path.dirname(absolute);
+  const global = workspaceTrashDir(root, env);
+  const legacy = legacyStatePath(root, "trash", env);
+  if (directory !== global && directory !== legacy)
+    throw new Error(`Trash entry is outside the workspace trash: ${absolute}`);
+  assertWorkspacePath(directory, absolute);
+}
+
+function readTrashDirectory(trashRoot: string): TrashEntry[] {
   if (!existsSync(trashRoot)) return [];
 
   let items: Dirent<string>[];
@@ -110,7 +127,7 @@ export function listTrashEntries(root: string): TrashEntry[] {
 
   const entries: TrashEntry[] = [];
   for (const item of items) {
-    if (!item.isDirectory() || item.isSymbolicLink()) continue;
+    if (!item.isDirectory() || item.isSymbolicLink() || item.name.startsWith(".")) continue;
     const dirName = item.name;
     const absPath = path.join(trashRoot, dirName);
     let mtimeMs = Date.now();
@@ -136,7 +153,6 @@ export function listTrashEntries(root: string): TrashEntry[] {
     });
   }
 
-  entries.sort((a, b) => b.timestampMs - a.timestampMs || a.dirName.localeCompare(b.dirName));
   return entries;
 }
 
@@ -164,7 +180,7 @@ export async function restoreTrashEntry(
     return { ok: false, message: "selector is required (use <id> or <owner/name>)" };
   }
 
-  const entries = listTrashEntries(resolvedRoot);
+  const entries = listTrashEntries(resolvedRoot, options.env);
   const lower = trimmed.toLowerCase();
   const match =
     entries.find((e) => e.id.toLowerCase() === lower) ??
@@ -200,7 +216,7 @@ export async function restoreTrashEntry(
   }
 
   const move = options.moveImpl ?? moveDir;
-  assertWorkspacePath(resolvedRoot, match.absPath);
+  assertTrashEntryPath(resolvedRoot, match.absPath, options.env);
   assertWorkspacePath(resolvedRoot, targetAbs);
   move(match.absPath, targetAbs);
 
@@ -234,6 +250,7 @@ export async function restoreTrashEntry(
 }
 
 export interface EmptyTrashOptions {
+  env?: EnvLike;
   olderThanDays?: number;
   now?: number;
   rmImpl?: (target: string) => void;
@@ -245,7 +262,10 @@ export interface EmptyTrashResult {
   freedBytes: number;
 }
 
-export function emptyTrash(root: string, options: EmptyTrashOptions = {}): EmptyTrashResult {
+export async function emptyTrash(
+  root: string,
+  options: EmptyTrashOptions = {},
+): Promise<EmptyTrashResult> {
   if (
     options.olderThanDays !== undefined &&
     (!Number.isFinite(options.olderThanDays) || options.olderThanDays < 0)
@@ -253,7 +273,7 @@ export function emptyTrash(root: string, options: EmptyTrashOptions = {}): Empty
     throw new Error("olderThanDays must be a finite non-negative number");
   }
   const resolvedRoot = path.resolve(root);
-  const entries = listTrashEntries(resolvedRoot);
+  const entries = listTrashEntries(resolvedRoot, options.env);
   const now = options.now ?? Date.now();
   const minAgeMs =
     options.olderThanDays !== undefined ? Math.max(0, options.olderThanDays) * 86_400_000 : null;
@@ -269,7 +289,7 @@ export function emptyTrash(root: string, options: EmptyTrashOptions = {}): Empty
       kept.push(entry);
       continue;
     }
-    assertWorkspacePath(resolvedRoot, entry.absPath);
+    assertTrashEntryPath(resolvedRoot, entry.absPath, options.env);
     rm(entry.absPath);
     removed.push(entry);
     freedBytes += entry.sizeBytes;

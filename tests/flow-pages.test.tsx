@@ -270,7 +270,7 @@ describe("t16 discover", () => {
     expect(store.getSnapshot().view).toBe("discover");
     setup.mockInput.pressEscape();
     await settle(setup);
-    expect(store.getSnapshot().view).toBe("cockpit");
+    expect(store.getSnapshot().view).toBe("home");
 
     await setup.dispose();
   });
@@ -441,7 +441,7 @@ describe("t18 worktree scan + resolve + placeholder", () => {
     store.setView("resolve");
     await settle(setup);
     let frame = norm(await capture(setup));
-    expect(frame).toContain("none — last sync was clean");
+    expect(frame).toContain("No active Git operations or recent failures");
 
     // Push a failed sync entry with an existing local repo and one missing local health
     store.pushStatus("FAILED", "acme/api", "rebase conflict in README.md");

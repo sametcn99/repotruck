@@ -1,94 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, renameSync, rmdirSync, rmSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { sanitizeSegment } from "../presets/index.ts";
 import { firstErrorLine } from "./cloner.ts";
 import type { RepotruckConfig } from "./config.ts";
 import { repoKeyEquals } from "./fsUtils.ts";
+import { type MoveFsDeps, moveDir } from "./moveDir.ts";
 import { updateWorkspace } from "./workspace.ts";
 import { workspacePath } from "./workspacePaths.ts";
 import { repositoryMoveProblem } from "./worktree.ts";
 
-export interface MoveFsDeps {
-  renameSync?: typeof renameSync;
-  mkdirSync?: typeof mkdirSync;
-  cpSync?: typeof cpSync;
-  rmSync?: typeof rmSync;
-  existsSync?: typeof existsSync;
-  rmdirSync?: typeof rmdirSync;
-}
-
-export function moveDir(src: string, dest: string, deps: MoveFsDeps = {}): void {
-  const relation = path.relative(path.resolve(src), path.resolve(dest));
-  if (
-    relation === "" ||
-    (!relation.startsWith(`..${path.sep}`) && relation !== ".." && !path.isAbsolute(relation))
-  ) {
-    throw new Error("cannot move a directory into itself");
-  }
-  const mkdirFn = deps.mkdirSync ?? mkdirSync;
-  const renameFn = deps.renameSync ?? renameSync;
-  const cpFn = deps.cpSync ?? cpSync;
-  const rmFn = deps.rmSync ?? rmSync;
-  const existsFn = deps.existsSync ?? existsSync;
-  const rmdirFn = deps.rmdirSync ?? rmdirSync;
-
-  if (existsFn(dest)) throw new Error(`destination already exists: ${dest}`);
-
-  const destParent = path.dirname(dest);
-  mkdirFn(destParent, { recursive: true });
-  try {
-    renameFn(src, dest);
-  } catch (error) {
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      (error as { code?: unknown }).code === "EXDEV"
-    ) {
-      try {
-        cpFn(src, dest, { recursive: true, errorOnExist: true, force: false });
-      } catch (copyError) {
-        // Never leave a half-copied destination behind; the source is intact.
-        let cleanupProblem: unknown;
-        try {
-          rmFn(dest, { recursive: true, force: true });
-        } catch (error) {
-          cleanupProblem = error;
-        }
-        // Best-effort cleanup of empty parent directories created for destination
-        try {
-          let cur = destParent;
-          while (cur && cur !== path.dirname(cur)) {
-            if (existsFn(cur)) {
-              try {
-                rmdirFn(cur);
-              } catch {
-                break; // Stop climbing if directory is not empty or can't be removed
-              }
-            }
-            cur = path.dirname(cur);
-          }
-        } catch {
-          /* best effort cleanup */
-        }
-        if (cleanupProblem !== undefined)
-          throw new Error(
-            `${firstErrorLine(copyError)}; partial copy remains at ${dest}, source preserved at ${src}; cleanup failed: ${firstErrorLine(cleanupProblem)}`,
-          );
-        throw copyError;
-      }
-      try {
-        rmFn(src, { recursive: true, force: true });
-      } catch (error) {
-        throw new Error(
-          `cross-device copy completed at ${dest}, but source cleanup failed at ${src}; both copies retained (${firstErrorLine(error)})`,
-        );
-      }
-      return;
-    }
-    throw error;
-  }
-}
+export { type MoveFsDeps, moveDir } from "./moveDir.ts";
 
 export function validateMoveDestination(dest: string): string[] | null {
   if (dest.length === 0) return null;

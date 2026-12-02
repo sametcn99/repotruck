@@ -24,6 +24,7 @@ const options = (f: ReturnType<typeof fixture>) => ({
   root: f.root,
   config: f.config,
   offline: true,
+  env: f.env,
 });
 
 describe("search freshness, parsing and resource bounds", () => {
@@ -51,7 +52,7 @@ describe("search freshness, parsing and resource bounds", () => {
       writeFileSync(path.join(f.repoDir, `${i}.ts`), `export const symbol${i} = ${i};`);
     const results = await Promise.all(Array.from({ length: 4 }, () => buildCodeIndex(options(f))));
     for (const result of results) expect(result.index.files.length).toBe(8);
-    expect(JSON.parse(readFileSync(codeIndexPath(f.root), "utf8")).files.length).toBe(8);
+    expect(JSON.parse(readFileSync(codeIndexPath(f.root, f.env), "utf8")).files.length).toBe(8);
     expect((await buildCodeIndex(options(f))).stats.filesReused).toBe(8);
   });
 
@@ -79,7 +80,7 @@ describe("search freshness, parsing and resource bounds", () => {
       expect(await child.exited).toBe(0);
       expect(stderr).toBe("");
     }
-    const indexed = JSON.parse(readFileSync(codeIndexPath(f.root), "utf8"));
+    const indexed = JSON.parse(readFileSync(codeIndexPath(f.root, f.env), "utf8"));
     expect(
       indexed.files
         .flatMap((file: { symbols: Array<{ name: string }> }) =>
@@ -89,7 +90,7 @@ describe("search freshness, parsing and resource bounds", () => {
     ).toEqual(["alpha", "beta"]);
     await expect(
       (await import("node:fs/promises"))
-        .readdir(path.join(f.root, ".repotruck"))
+        .readdir(path.dirname(codeIndexPath(f.root, f.env)))
         .then((files) => files.filter((name) => name.includes(".tmp-"))),
     ).resolves.toEqual([]);
   });

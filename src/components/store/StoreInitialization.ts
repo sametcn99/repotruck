@@ -8,6 +8,7 @@ import {
 } from "../../services/settings.ts";
 import { loadWorkspace } from "../../services/workspace.ts";
 import { isRegisteredWorkspace } from "../../services/workspaceRegistry.ts";
+import { emptyDashboard } from "./defaults.ts";
 import { buildFastLocalHealthMap } from "./gitHealth.ts";
 import { StoreBase } from "./StoreBase.ts";
 
@@ -16,10 +17,15 @@ export class StoreInitialization extends StoreBase {
     const operation = this.operations.start("init");
     this.initialized = true;
     this.operations.cancel("project-star");
+    this.operations.cancel("dashboard-account");
+    this.operations.cancel("dashboard-local");
+    this.operations.cancel("offline-init");
     this.set({
       phase: "loading",
       errorMessage: null,
       offline: false,
+      dashboard: emptyDashboard(),
+      dashboardInventory: null,
       projectStar: { status: "idle", message: null },
     });
     void this.runStartupUpdateCheck();
@@ -33,6 +39,16 @@ export class StoreInitialization extends StoreBase {
         readCustomPresets(),
         loadWorkspace(operation.root),
       ]);
+      if (!operation.current()) return;
+      this.localConfig = config;
+      const fast = buildFastLocalHealthMap(operation.root, config);
+      this.set({
+        dashboardInventory: new Set(config.gists?.map(({ id }) => id)).size,
+        localHealth: fast.map,
+        gitHealthLoading: config.repos.length > 0,
+        lastSync: config.lastSync,
+        workspacePreset: config.preset,
+      });
       const hasWorkspaceRepos = config.repos.length > 0;
       hasWorkspace = hasWorkspaceRepos || (await isRegisteredWorkspace(operation.root));
       const baseUrl = await resolveGithubBaseUrl(process.env);
@@ -52,8 +68,6 @@ export class StoreInitialization extends StoreBase {
       this.userLoginValue = userLogin;
       this.personalRepos = personalRepos;
       this.orgReposCache.clear();
-      this.localConfig = config;
-      const fast = buildFastLocalHealthMap(operation.root, config);
       const includePersonal = !hasWorkspaceRepos;
       const repos = this.composeRepos(new Set<string>(), includePersonal, false, true);
       this.set({
@@ -109,8 +123,10 @@ export class StoreInitialization extends StoreBase {
   };
 
   enterOfflineMode = async (): Promise<void> => {
+    this.operations.cancel("init");
     const operation = this.operations.start("offline-init");
     this.operations.cancel("project-star");
+    this.operations.cancel("dashboard-account");
     this.set({
       projectStar: {
         status: "unavailable",
@@ -134,6 +150,7 @@ export class StoreInitialization extends StoreBase {
         phase: "ready",
         errorMessage: null,
         offline: true,
+        dashboardInventory: new Set(config.gists?.map(({ id }) => id)).size,
         authMethod: "offline",
         userLogin: "local",
         includeWorkspace: true,

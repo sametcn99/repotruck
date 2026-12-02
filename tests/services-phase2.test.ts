@@ -283,7 +283,7 @@ describe("healthScore service", () => {
     const wsRoot = tempDir("rt-health-ws-");
     const backupsDir = path.join(wsRoot, ".repotruck", "backups");
     mkdirSync(backupsDir, { recursive: true });
-    writeFileSync(path.join(backupsDir, "snap-1.json"), "{}", "utf8");
+    writeFileSync(path.join(backupsDir, "repotruck-2026-01-01T00-00-00-000Z.json"), "{}", "utf8");
 
     const trashDir = path.join(wsRoot, ".repotruck", "trash");
     mkdirSync(trashDir, { recursive: true });

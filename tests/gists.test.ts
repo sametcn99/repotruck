@@ -279,7 +279,7 @@ describe("GitHub Gist mirror", () => {
       mkdirSync(agentsPath);
 
       await expect(service.sync([PUBLIC_ID])).rejects.toThrow();
-      expect(existsSync(agentsRecoveryPath(fixture.root))).toBe(true);
+      expect(existsSync(agentsRecoveryPath(fixture.root, fixture.env))).toBe(true);
       expect(existsSync(legacy)).toBe(false);
       expect(await git.localPath(PUBLIC_ID)).toBe(gistPath(fixture.root, PUBLIC_ID));
       rmdirSync(agentsPath);
@@ -287,7 +287,7 @@ describe("GitHub Gist mirror", () => {
 
       const restored = await loadWorkspace(fixture.root, undefined, fixture.env);
       expect(restored.gists).toEqual([{ id: PUBLIC_ID }]);
-      expect(existsSync(agentsRecoveryPath(fixture.root))).toBe(false);
+      expect(existsSync(agentsRecoveryPath(fixture.root, fixture.env))).toBe(false);
       const recoveredMap = readFileSync(agentsPath, "utf8");
       expect(recoveredMap).toContain(`(gists/${PUBLIC_ID}/)`);
       expect(recoveredMap).not.toContain(`(.repotruck/gists/${PUBLIC_ID}/)`);
