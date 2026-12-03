@@ -15,6 +15,7 @@ import { Store, type StoreDeps } from "../src/components/store.ts";
 import type { CodeSearchMatch, CodeSearchResult } from "../src/services/codeSearch.ts";
 import { gistPath } from "../src/services/gistGit.ts";
 import type { RepoInfo } from "../src/services/github.ts";
+import { detectApps } from "../src/services/launcher.ts";
 import type { RepoStatusLine } from "../src/services/lifecycle.ts";
 import { workspaceTrashDir } from "../src/services/lifecycle.ts";
 import type { RunInReposResult } from "../src/services/runner.ts";
@@ -501,12 +502,28 @@ export function makeScreenshotStore(root: string): Store {
       latestVersion: null,
       dismissedVersion: null,
     }),
-    detectAppsFn: async () => [
-      { name: "claude", command: "claude", detected: true },
-      { name: "cursor", command: "cursor", detected: true },
-      { name: "vscode", command: "code", detected: true },
-      { name: "codex", command: "codex", detected: true },
-    ],
+    detectAppsFn: (options) =>
+      detectApps({
+        ...options,
+        platform: "linux",
+        env: { WAYLAND_DISPLAY: "fixture" },
+        customApps: [],
+        interactive: false,
+        whichImpl: async (command) =>
+          [
+            "xdg-open",
+            "ptyxis",
+            "claude",
+            "cursor",
+            "code",
+            "codex",
+            "antigravity-ide",
+            "windsurf",
+            "gitkraken",
+          ].includes(command)
+            ? command
+            : null,
+      }),
     resolveAppFn: async () => null,
     listWorkspacesFn: async () => [
       {

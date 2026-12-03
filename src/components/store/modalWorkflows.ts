@@ -590,5 +590,4 @@ export {
   performCreateWorktree,
   performOpenWorktreeModal,
   performRemoveWorktree,
-  performRunOpenApp,
 } from "./worktreeWorkflows.ts";

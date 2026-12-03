@@ -24,7 +24,6 @@ import {
   performCreateWorktree,
   performOpenWorktreeModal,
   performRemoveWorktree,
-  performRunOpenApp,
   performSubmitAlias,
   performSubmitClone,
   performSubmitCreate,
@@ -266,7 +265,7 @@ function makeStore(root: string, extraDeps: Partial<StoreDeps> = {}): Store {
 }
 
 describe("modalWorkflows pure helpers", () => {
-  test("findTrackedEntryInRoot, resolveCurrentAliasFor, performSubmitAlias, performRunOpenApp", async () => {
+  test("findTrackedEntryInRoot, resolveCurrentAliasFor, performSubmitAlias and runOpenApp", async () => {
     const { root } = await setupWorkspace();
     expect(await findTrackedEntryInRoot(root, "invalid")).toBeNull();
     const tracked = await findTrackedEntryInRoot(root, "acme/api");
@@ -282,11 +281,10 @@ describe("modalWorkflows pure helpers", () => {
 
     const store = makeStore(root);
     await store.ensureInit();
-    const deps = (store as unknown as { deps: Parameters<typeof performRunOpenApp>[3] }).deps;
-    const unknownApp = await performRunOpenApp(root, "acme/api", "nonexistent", deps);
-    expect(unknownApp.code).toBe(1);
-    const okApp = await performRunOpenApp(root, "acme/api", "code", deps);
-    expect(okApp.code).toBe(0);
+    await store.openOpenModal("acme/api");
+    expect(await store.runOpenApp("nonexistent")).toBe(1);
+    expect(store.getSnapshot().modalError).toContain("Application unavailable");
+    expect(await store.runOpenApp("code")).toBe(0);
   });
 
   test("sync preview uses the same source-owner path as cloning categorized forks", async () => {

@@ -1,5 +1,5 @@
 import path from "node:path";
-import { resolveRepoRef, runAppInRepo, type SpawnImpl } from "../../services/launcher.ts";
+import { resolveRepoRef } from "../../services/launcher.ts";
 import { loadWorkspace } from "../../services/workspace.ts";
 import {
   createRepoWorktree,
@@ -7,35 +7,11 @@ import {
   type RepoWorktreeDetail,
   removeRepoWorktree,
 } from "../../services/worktree.ts";
-import type { ResolvedStoreDeps } from "./defaults.ts";
 
 /**
- * Worktree and launcher workflows split out of modalWorkflows.ts for the
+ * Worktree workflows split out of modalWorkflows.ts for the
  * file-size budget. Behavior is unchanged.
  */
-export async function performRunOpenApp(
-  root: string,
-  key: string,
-  appName: string,
-  deps: ResolvedStoreDeps,
-): Promise<{ code: number; error?: string }> {
-  const resolved = await deps.resolveAppFn(appName);
-  if (resolved === null) {
-    return { code: 1, error: `unknown app: ${appName}` };
-  }
-  const config = await loadWorkspace(root);
-  const options: { spawnImpl?: SpawnImpl } =
-    deps.spawnImpl !== undefined ? { spawnImpl: deps.spawnImpl } : {};
-  const result = await runAppInRepo(
-    { root, config, ref: key, app: resolved, mode: "attached-resume" },
-    options,
-  );
-  return {
-    code: result.code ?? 1,
-    ...(result.message !== undefined && !result.ok ? { error: result.message } : {}),
-  };
-}
-
 export async function performOpenWorktreeModal(
   root: string,
   key: string,

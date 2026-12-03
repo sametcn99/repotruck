@@ -5,7 +5,7 @@ import { findReorganizeJournal } from "../../services/reorganizeJournal.ts";
 import { scanWorkspaceRepos } from "../../services/scanner.ts";
 import { resolveGithubBaseUrl } from "../../services/settings.ts";
 import { StoreAbout } from "./StoreAbout.ts";
-import type { DashboardData, GistFilter, HealthFilter } from "./types.ts";
+import type { DashboardData, GistFilter, GistListPosition, HealthFilter } from "./types.ts";
 
 export class StoreHome extends StoreAbout {
   refreshDashboardLocal = async (): Promise<void> => {
@@ -103,6 +103,10 @@ export class StoreHome extends StoreAbout {
   openDashboardGists = (gistFilter: GistFilter): void => {
     this.set({ gistFilter });
     this.setView("gists");
+  };
+
+  setGistPosition = (position: Partial<GistListPosition>): void => {
+    this.set({ gistPosition: { ...this.state.gistPosition, ...position } });
   };
 
   refreshDashboard = async (): Promise<void> => {

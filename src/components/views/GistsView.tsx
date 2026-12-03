@@ -10,7 +10,7 @@ import { GistEditor } from "./GistEditor.tsx";
 
 type Mode =
   | { kind: "list" | "search" | "link" | "create" }
-  | { kind: "open" | "delete"; id: string }
+  | { kind: "delete"; id: string }
   | { kind: "edit" | "detail"; gist: GistDetail };
 
 export function GistsView({
@@ -26,14 +26,15 @@ export function GistsView({
   const [rows, setRows] = useState<GistRow[]>([]);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [mode, setMode] = useState<Mode>({ kind: "list" });
-  const [query, setQuery] = useState("");
+  const { query, cursor } = snapshot.gistPosition;
   const [input, setInput] = useState("");
-  const [cursor, setCursor] = useState(0);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const operation = useRef(false);
+  const setCursor = (cursor: number) => store.setGistPosition({ cursor });
   const mounted = useRef(false);
   const online = store.hasGistSession();
+  const gistLauncherOpen = snapshot.modal?.type === "open" && snapshot.modal.target === "gist";
   const filter = snapshot.gistFilter;
   const filterLabel =
     filter === "local-untracked"
@@ -96,11 +97,11 @@ export function GistsView({
 
   useEffect(() => {
     mounted.current = true;
-    run(reload);
+    if (!gistLauncherOpen) run(reload);
     return () => {
       mounted.current = false;
     };
-  }, [reload, run]);
+  }, [gistLauncherOpen, reload, run]);
 
   function close() {
     setMode({ kind: "list" });
@@ -182,15 +183,6 @@ export function GistsView({
     });
   }
 
-  function open(id: string, app: string) {
-    run(async () => {
-      await store.openGistInApp(id, app.trim(), filter === "local-untracked");
-      if (!mounted.current) return;
-      close();
-      setNotice(`Opened in ${app}`);
-    });
-  }
-
   useKeyboard((key) => {
     if (!active || mode.kind === "create" || mode.kind === "edit") return;
     if (key.name === "escape") {
@@ -200,17 +192,11 @@ export function GistsView({
       return;
     }
     if (busy) return;
-    if (
-      mode.kind === "search" ||
-      mode.kind === "open" ||
-      mode.kind === "link" ||
-      mode.kind === "delete"
-    ) {
+    if (mode.kind === "search" || mode.kind === "link" || mode.kind === "delete") {
       if (key.name !== "return") return;
       key.stopPropagation();
       if (mode.kind === "search") close();
       if (mode.kind === "link") sync([input]);
-      if (mode.kind === "open") open(mode.id, input);
       if (mode.kind === "delete") remove(mode.id);
       return;
     }
@@ -271,8 +257,8 @@ export function GistsView({
         break;
       case "o":
         if (row) {
-          setInput("vscode");
-          setMode({ kind: "open", id: row.id });
+          setNotice("");
+          void store.openOpenModal(row.id, "gist");
         }
         break;
       case "p":
@@ -341,10 +327,10 @@ export function GistsView({
         </text>
       </box>
     );
-  } else if (mode.kind === "link" || mode.kind === "open") {
+  } else if (mode.kind === "link") {
     body = (
       <box flexDirection="column">
-        <text>{mode.kind === "link" ? "Gist ID or URL" : "Editor or app name"}</text>
+        <text>Gist ID or URL</text>
         <input focused={active && !busy} value={input} onInput={setInput} />
         <text fg={theme.dim()}>[Enter] Apply · [Esc] Cancel</text>
       </box>
@@ -357,10 +343,7 @@ export function GistsView({
             focused={active}
             value={query}
             placeholder="Search Gists"
-            onInput={(value) => {
-              setQuery(value);
-              setCursor(0);
-            }}
+            onInput={(value) => store.setGistPosition({ query: value, cursor: 0 })}
           />
         ) : (
           <text fg={theme.dim()} flexShrink={0}>

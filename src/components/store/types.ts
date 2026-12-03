@@ -220,7 +220,7 @@ export type ModalState =
   | { type: "workspaces"; recordsPath: string }
   | { type: "workspaceAdd" }
   | { type: "create"; step: CreateStep; draft: CreateDraft }
-  | { type: "open"; key: string; apps: AppEntry[] | null }
+  | OpenAppModal
   | { type: "alias"; key: string; prefill: string }
   | { type: "preview"; entries: readonly PreviewTreeEntry[]; includeGists?: boolean }
   | { type: "root"; effective: string; fromOverride: boolean }
@@ -262,6 +262,22 @@ export type ModalState =
       key: string;
     };
 
+export type OpenLocation = { path: string } | { error: string; canSync: boolean };
+
+export interface OpenAppModal {
+  type: "open";
+  key: string;
+  target: "repository" | "gist";
+  apps: AppEntry[] | null;
+  location: OpenLocation | null;
+  busy: boolean;
+}
+
+export interface GistListPosition {
+  query: string;
+  cursor: number;
+}
+
 export type GistFilter = "all" | "local-untracked" | "account-untracked";
 type DashboardValue<T> = T | "unavailable" | null;
 
@@ -298,6 +314,7 @@ export interface StoreSnapshot {
   dashboardInventory: number | null;
   dashboard: DashboardData;
   gistFilter: GistFilter;
+  gistPosition: GistListPosition;
   pinnedCount: number;
   sortKey: SortKey;
   sortDescending: boolean;
@@ -482,7 +499,7 @@ export interface StoreDeps {
   beginDeviceLoginFn?: typeof import("../../services/auth.ts").beginDeviceLogin;
   listWorkspacesFn?: typeof listWorkspaces;
   removeWorkspaceFn?: typeof removeWorkspace;
-  detectAppsFn?: (options: { env?: EnvLike }) => Promise<AppEntry[]>;
+  detectAppsFn?: (options: { env?: EnvLike; includeUnavailable?: boolean }) => Promise<AppEntry[]>;
   resolveAppFn?: (name: string) => Promise<ResolvedApp | null>;
   spawnImpl?: SpawnImpl;
   /** Directory move used by undo; injectable for tests. */

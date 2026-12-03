@@ -54,7 +54,9 @@ export function buildStoreDeps(deps: StoreDeps = {}): ResolvedStoreDeps {
     listWorkspacesFn: deps.listWorkspacesFn ?? listWorkspaces,
     removeWorkspaceFn: deps.removeWorkspaceFn ?? removeWorkspace,
     detectAppsFn: deps.detectAppsFn ?? ((options) => detectApps(options)),
-    resolveAppFn: deps.resolveAppFn ?? ((name: string) => resolveApp(name, { env: process.env })),
+    resolveAppFn:
+      deps.resolveAppFn ??
+      ((name: string) => resolveApp(name, { env: process.env, validateCustom: true })),
     spawnImpl: deps.spawnImpl as SpawnImpl | undefined,
     updater: deps.updater ?? (() => checkForUpdate(process.env)),
     readUpdateStateFn: deps.readUpdateStateFn ?? (() => readUpdateState(process.env)),
@@ -99,6 +101,7 @@ export function buildInitialSnapshot(root: string): StoreSnapshot {
     dashboardInventory: null,
     dashboard: emptyDashboard(),
     gistFilter: "all",
+    gistPosition: { query: "", cursor: 0 },
     pinnedCount: 0,
     sortKey: "default",
     sortDescending: false,

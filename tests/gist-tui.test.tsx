@@ -5,6 +5,7 @@ import { simpleGit } from "simple-git";
 import { Dashboard } from "../src/components/Dashboard.tsx";
 import { Store } from "../src/components/store.ts";
 import { gistPath } from "../src/services/gistGit.ts";
+import { detectApps, resolveApp } from "../src/services/launcher.ts";
 import { CREATED_ID, gistApiFixture, PUBLIC_ID, SECRET_ID } from "./helpers/gists.ts";
 import { storeDeps, workspaceFixture } from "./helpers/hardening.ts";
 import { settleRender, testRender } from "./helpers/render.tsx";
@@ -14,12 +15,20 @@ test("Gists keyboard workflow edits and creates multiline files, opens local cop
   const previous = process.env.REPOTRUCK_CONFIG_DIR;
   process.env.REPOTRUCK_CONFIG_DIR = fixture.configDir;
   const { github, requests, items } = gistApiFixture();
-  const opened: { cwd: string; args: readonly string[] }[] = [];
+  const opened: { cwd: string; command: string; args: readonly string[] }[] = [];
+  const launcherOptions = {
+    platform: "linux" as const,
+    env: {},
+    customApps: [],
+    interactive: false,
+    whichImpl: async (name: string) => (["cursor", "antigravity-ide"].includes(name) ? name : null),
+  };
   const store = new Store(
     fixture.root,
     storeDeps({
       github: () => github,
-      resolveAppFn: async (name) => ({ name, command: "editor", args: ["{repoDir}"] }),
+      detectAppsFn: () => detectApps(launcherOptions),
+      resolveAppFn: (name) => resolveApp(name, launcherOptions),
       spawnImpl: async (request) => {
         opened.push(request);
         return 0;
@@ -79,10 +88,12 @@ test("Gists keyboard workflow edits and creates multiline files, opens local cop
     keys.pressEscape();
     await waitFrame("1 Gists");
     keys.pressKey("o");
-    await waitFrame("Editor or app name");
+    await waitFrame("Editors & IDEs · Antigravity IDE");
+    expect(renderer.captureCharFrame()).toContain("Editors & IDEs · Cursor");
+    keys.pressArrow("down");
     keys.pressEnter();
-    await waitFrame("Opened in vscode");
-    expect(opened).toMatchObject([{ cwd: directory, args: [directory] }]);
+    await waitFrame("1 Gists");
+    expect(opened).toEqual([{ cwd: directory, args: [directory], command: "antigravity-ide" }]);
 
     keys.pressKey("e");
     await waitFrame("Edit Gist on GitHub");

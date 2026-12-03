@@ -255,6 +255,7 @@ export class Store extends StoreModals {
       localHealth: new Map(),
       dashboardInventory: null,
       gistFilter: "all",
+      gistPosition: { query: "", cursor: 0 },
       inspector: null,
       detailData: null,
       healthData: null,

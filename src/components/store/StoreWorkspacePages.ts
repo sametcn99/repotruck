@@ -9,7 +9,6 @@ import {
   syncWorkspaceGists,
 } from "../../services/gists.ts";
 import type { RepoInfo } from "../../services/github.ts";
-import { detachedSpawnImpl, launchAppInDirectory } from "../../services/launcher.ts";
 import { readSettings, resolveSyncSettings } from "../../services/settings.ts";
 import { loadWorkspace } from "../../services/workspace.ts";
 import { repoKey } from "./filters.ts";
@@ -32,18 +31,6 @@ export class StoreWorkspacePages extends StoreInsightsPages {
       login: this.userLoginValue,
       env: process.env,
     });
-
-  openGistInApp = async (ref: string, appName: string, includeUntracked = false): Promise<void> => {
-    const directory = await this.gistService().localPath(ref, includeUntracked);
-    const app = await this.deps.resolveAppFn(appName);
-    if (app === null) throw new Error("Editor or agent app not found");
-    const code = await launchAppInDirectory(
-      directory,
-      app,
-      this.deps.spawnImpl ?? detachedSpawnImpl,
-    );
-    if (code !== 0) throw new Error(`The app exited with code ${code}`);
-  };
 
   private async syncRepoMetadata(repos: readonly RepoInfo[]): Promise<RepoInfo[]> {
     const github = this.github;

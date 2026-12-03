@@ -10,8 +10,12 @@ import { StartPreviewModal } from "../src/components/StartPreviewModal.tsx";
 import { Store } from "../src/components/store.ts";
 import { WorkspacePicker } from "../src/components/WorkspacePicker.tsx";
 import { WorktreeModal } from "../src/components/WorktreeModal.tsx";
+import { GistGit, gistPath } from "../src/services/gistGit.ts";
+import { GistService } from "../src/services/gists.ts";
 import { readSettings } from "../src/services/settings.ts";
-import { storeDeps, workspaceFixture } from "./helpers/hardening.ts";
+import { gistApiFixture, PUBLIC_ID, SECRET_ID } from "./helpers/gists.ts";
+import { gitRemoteFixture } from "./helpers/gitRemote.ts";
+import { storeDeps, waitUntil, workspaceFixture } from "./helpers/hardening.ts";
 import { settleRender, testRender } from "./helpers/render.tsx";
 
 const fixtures: ReturnType<typeof workspaceFixture>[] = [];
@@ -389,7 +393,7 @@ describe("acceptance: modal actions through native terminal input", () => {
       },
       detectAppsFn: async () => [
         { name: "editor", command: "/fake/editor", detected: true },
-        { name: "terminal", command: "/fake/terminal", detected: true },
+        { name: "terminal", command: "/fake/terminal", args: ["--wait"], detected: true },
       ],
     });
     await store.init();
@@ -464,6 +468,109 @@ describe("acceptance: modal actions through native terminal input", () => {
       expect(norm(setup.captureCharFrame())).toContain("no apps detected");
       await clickText(setup, "[ Cancel ]");
       expect(store.getSnapshot().modal).toBeNull();
+    } finally {
+      await setup.dispose();
+    }
+  });
+
+  test("OpenModal searches known labels and runs an exact PATH match outside the catalog", async () => {
+    const f = fixture();
+    await f.save();
+    const commands: string[] = [];
+    const lookedUp: string[] = [];
+    const store = makeStore(f, {
+      detectAppsFn: async () => [
+        {
+          name: "file-manager",
+          command: "",
+          category: "System",
+          unavailable: "No graphic session",
+        },
+        { name: "cursor", command: "/fixture/Cursor", label: "Cursor", category: "Editors & IDEs" },
+      ],
+      resolveAppFn: async (name) => {
+        lookedUp.push(name);
+        return name === "custom-editor"
+          ? { name, command: "/fixture/custom-editor", args: ["{repoDir}"] }
+          : null;
+      },
+      spawnImpl: async ({ command, args, cwd }) => {
+        expect(cwd).toBe(f.repoDir);
+        expect(args).toEqual([f.repoDir]);
+        commands.push(command);
+        return 0;
+      },
+    });
+    await store.init();
+    await store.openOpenModal("acme/api");
+    const setup = await testRender(
+      <OpenModal
+        store={store}
+        onSuspendAndRun={async (run) => {
+          await run();
+        }}
+      />,
+      { width: 70, height: 19 },
+    );
+    try {
+      await settle(setup);
+      expect(setup.captureCharFrame()).toContain("file-manager (unavailable)");
+      await setup.mockInput.typeText("cursor");
+      await settle(setup);
+      expect(setup.captureCharFrame()).toContain("1–1 of 1 apps");
+      expect(setup.captureCharFrame()).not.toContain("file-manager (unavailable)");
+      setup.mockInput.pressKey("BACKSPACE");
+      for (let index = 0; index < 5; index++) setup.mockInput.pressKey("BACKSPACE");
+      await setup.mockInput.typeText("custom-editor");
+      await waitUntil(() => lookedUp.includes("custom-editor"));
+      await settle(setup);
+      expect(setup.captureCharFrame()).toContain("Custom · custom-editor");
+      setup.mockInput.pressEnter();
+      await waitUntil(() => store.getSnapshot().modal === null);
+      expect(commands).toEqual(["/fixture/custom-editor"]);
+      expect(lookedUp.filter((name) => name === "custom-editor")).toHaveLength(1);
+    } finally {
+      await setup.dispose();
+    }
+  });
+
+  test("Gist chooser opens an untracked checkout and clones a missing Gist on request", async () => {
+    const f = fixture();
+    await f.save();
+    const remote = await gitRemoteFixture(f);
+    const { github } = gistApiFixture();
+    const git = new GistGit(f.root, undefined, () => remote.url, f.env);
+    const service = new GistService({ root: f.root, env: f.env, github, git });
+    await git.sync(PUBLIC_ID);
+    const store = makeStore(f, {
+      github: () => github,
+      detectAppsFn: async () => [{ name: "cursor", command: "cursor", interaction: "desktop" }],
+    });
+    store.gistService = () => service;
+    await store.init();
+    store.openDashboardGists("account-untracked");
+    await store.openOpenModal(PUBLIC_ID, "gist");
+    expect(store.getSnapshot().modal).toMatchObject({
+      location: { path: gistPath(f.root, PUBLIC_ID) },
+    });
+    await store.openOpenModal(SECRET_ID, "gist");
+    const setup = await testRender(<OpenModal store={store} onSuspendAndRun={async () => {}} />, {
+      width: 100,
+      height: 27,
+    });
+    try {
+      await settle(setup);
+      expect(setup.captureCharFrame()).toContain("[s] Clone Gist");
+      await settleRender(setup, async () => {
+        await store.syncGistForOpen();
+      });
+      const directory = gistPath(f.root, SECRET_ID);
+      expect(existsSync(path.join(directory, "same.txt"))).toBe(true);
+      expect(store.getSnapshot().modal).toMatchObject({
+        location: { path: directory },
+        busy: false,
+      });
+      expect(setup.captureCharFrame()).not.toContain("Clone Gist");
     } finally {
       await setup.dispose();
     }

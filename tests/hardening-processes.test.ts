@@ -167,6 +167,19 @@ describe("production process launch paths", () => {
     async () => {
       const f = fixture();
       f.config.aliases = { api: "acme/source/api" };
+      const gistId = "a".repeat(32);
+      const gistDir = path.join(f.root, "gists", gistId);
+      f.config.gists = [{ id: gistId }];
+      mkdirSync(gistDir, { recursive: true });
+      execFileSync("git", ["init", "-q", gistDir]);
+      execFileSync("git", [
+        "-C",
+        gistDir,
+        "remote",
+        "add",
+        "origin",
+        `https://gist.github.com/${gistId}.git`,
+      ]);
       await f.save();
       const marker = path.join(f.base, "launched.json"),
         app = path.join(f.base, "app with spaces.mjs");
@@ -204,7 +217,16 @@ describe("production process launch paths", () => {
       const configFile = path.join(f.configDir, "repotruck.json");
       const { stdout } = await exec(
         "python3",
-        ["scripts/test-pty.py", runtime, entry, marker, f.repoDir, movedRepoDir, configFile],
+        [
+          "scripts/test-pty.py",
+          runtime,
+          entry,
+          marker,
+          f.repoDir,
+          movedRepoDir,
+          configFile,
+          gistDir,
+        ],
         {
           cwd: path.join(import.meta.dir, ".."),
           env: {
@@ -222,11 +244,13 @@ describe("production process launch paths", () => {
         pty: string;
         resumeCycles: number;
         fallbackShell: string;
+        gistShell: string;
         undo: { restored: string; removedMovedPath: string; alias: string };
       };
       expect(ptyEvidence.pty).toBe("passed");
       expect(ptyEvidence.resumeCycles).toBe(2);
       expect(ptyEvidence.fallbackShell).toBe(f.repoDir);
+      expect(ptyEvidence.gistShell).toBe(gistDir);
       expect(ptyEvidence.undo).toEqual({
         restored: f.repoDir,
         removedMovedPath: movedRepoDir,

@@ -1,18 +1,25 @@
 import { spawn } from "node:child_process";
-import { constants, existsSync } from "node:fs";
+import { constants, statSync } from "node:fs";
 import { access, stat } from "node:fs/promises";
 import path from "node:path";
 import { migrateAppData } from "./appDataMigration.ts";
 import { firstErrorLine } from "./cloner.ts";
 import type { RepoInventoryEntry, RepotruckConfig } from "./config.ts";
 import { appConfigDir, type EnvLike } from "./config.ts";
-import { REPO_DIR_ARG, systemLaunchTarget } from "./platformLaunchers.ts";
+import { REPO_DIR_ARG, systemLaunchTarget, unavailableLaunchTarget } from "./platformLaunchers.ts";
 import { isCmdShim, quoteForShell, resolveWindowsCommand } from "./shellQuote.ts";
 import { workspacePath } from "./workspacePaths.ts";
 
 export const APPS_FILENAME = "apps.json";
 
-export type LaunchCategory = "System" | "Editors & IDEs" | "Agents" | "Git clients" | "Custom";
+export const LAUNCH_CATEGORIES = [
+  "System",
+  "Editors & IDEs",
+  "Agents",
+  "Git clients",
+  "Custom",
+] as const;
+export type LaunchCategory = (typeof LAUNCH_CATEGORIES)[number];
 export type LaunchInteraction = "attached" | "desktop";
 
 export interface AppEntry {
@@ -22,6 +29,7 @@ export interface AppEntry {
   label?: string;
   category?: LaunchCategory;
   interaction?: LaunchInteraction;
+  unavailable?: string;
 }
 
 interface BuiltinApp extends AppEntry {
@@ -29,9 +37,15 @@ interface BuiltinApp extends AppEntry {
   platforms?: readonly NodeJS.Platform[];
 }
 
-const editor = (name: string, command: string, alternates?: readonly string[]): BuiltinApp => ({
+const editor = (
+  name: string,
+  command: string,
+  label: string,
+  alternates?: readonly string[],
+): BuiltinApp => ({
   name,
   command,
+  label,
   alternates,
   args: [REPO_DIR_ARG],
   category: "Editors & IDEs",
@@ -44,20 +58,34 @@ export const BUILTIN_APPS: readonly BuiltinApp[] = [
   agent("codex"),
   agent("gemini"),
   agent("aider"),
-  editor("vscode", "code"),
-  editor("cursor", "cursor"),
-  editor("vscode-insiders", "code-insiders"),
-  editor("vscodium", "codium"),
-  editor("zed", "zed", ["zeditor"]),
-  editor("idea", "idea", ["idea64.exe", "idea.sh"]),
-  editor("pycharm", "pycharm", ["pycharm64.exe", "pycharm.sh"]),
-  editor("webstorm", "webstorm", ["webstorm64.exe", "webstorm.sh"]),
-  editor("rider", "rider", ["rider64.exe", "rider.sh"]),
-  editor("sublime", "subl", ["sublime_text"]),
+  editor("vscode", "code", "VS Code"),
+  editor("cursor", "cursor", "Cursor"),
+  editor("antigravity", "antigravity-ide", "Antigravity IDE", ["Antigravity IDE.exe"]),
+  editor("vscode-insiders", "code-insiders", "VS Code Insiders"),
+  editor("vscodium", "codium", "VSCodium"),
+  editor("windsurf", "windsurf", "Windsurf"),
+  editor("zed", "zed", "Zed", ["zeditor"]),
+  editor("idea", "idea", "IntelliJ IDEA", ["idea64.exe", "idea.sh"]),
+  editor("pycharm", "pycharm", "PyCharm", ["pycharm64.exe", "pycharm.sh"]),
+  editor("webstorm", "webstorm", "WebStorm", ["webstorm64.exe", "webstorm.sh"]),
+  editor("rider", "rider", "Rider", ["rider64.exe", "rider.sh"]),
+  editor("clion", "clion", "CLion", ["clion64.exe", "clion.sh"]),
+  editor("goland", "goland", "GoLand", ["goland64.exe", "goland.sh"]),
+  editor("phpstorm", "phpstorm", "PhpStorm", ["phpstorm64.exe", "phpstorm.sh"]),
+  editor("sublime", "subl", "Sublime Text", ["sublime_text"]),
   { name: "neovim", command: "nvim", args: [REPO_DIR_ARG], category: "Editors & IDEs" },
   { name: "helix", command: "hx", args: [REPO_DIR_ARG], category: "Editors & IDEs" },
   agent("opencode"),
   agent("copilot"),
+  {
+    name: "antigravity-app",
+    command: "antigravity",
+    label: "Antigravity",
+    args: [REPO_DIR_ARG],
+    category: "Agents",
+    interaction: "desktop",
+  },
+  { name: "agy", command: "agy", label: "Antigravity CLI", category: "Agents" },
   {
     name: "github-desktop",
     command: "github",
@@ -99,7 +127,16 @@ export async function loadCustomApps(env?: EnvLike): Promise<AppEntry[]> {
     const raw = (await readFile(appsFilePath(env), "utf8")).replace(/^\uFEFF/, "");
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isAppEntry);
+    return parsed
+      .filter(isAppEntry)
+      .map(({ name, command, args, label, category, interaction }) => ({
+        name,
+        command,
+        ...(args !== undefined ? { args } : {}),
+        ...(typeof label === "string" ? { label } : {}),
+        ...(category && LAUNCH_CATEGORIES.includes(category) ? { category } : {}),
+        ...(interaction === "attached" || interaction === "desktop" ? { interaction } : {}),
+      }));
   } catch {
     return [];
   }
@@ -123,7 +160,7 @@ export async function defaultWhich(
       : [""];
   for (const dir of directories) {
     for (const ext of extensions) {
-      const candidate = direct ? command + ext : paths.join(dir, command + ext);
+      const candidate = direct ? command + ext : paths.resolve(dir, command + ext);
       try {
         await access(candidate, platform === "win32" ? constants.F_OK : constants.X_OK);
         if ((await stat(candidate)).isFile()) return candidate;
@@ -141,6 +178,7 @@ export interface DetectAppsOptions {
   env?: EnvLike;
   platform?: NodeJS.Platform;
   interactive?: boolean;
+  includeUnavailable?: boolean;
 }
 
 function launchOptions(options: DetectAppsOptions) {
@@ -153,11 +191,15 @@ function launchOptions(options: DetectAppsOptions) {
   return { env, platform, interactive, which };
 }
 
-async function detectBuiltin(app: BuiltinApp, platform: NodeJS.Platform, which: WhichImpl) {
+async function detectBuiltin(
+  app: BuiltinApp,
+  { platform, which }: ReturnType<typeof launchOptions>,
+) {
   if (app.platforms && !app.platforms.includes(platform)) return null;
   const { alternates, platforms: _platforms, ...entry } = app;
   for (const candidate of [entry.command, ...(alternates ?? [])]) {
-    if ((await which(candidate)) !== null) return { ...entry, command: candidate };
+    const command = await which(candidate);
+    if (command !== null) return resolveAppEntry({ ...entry, command });
   }
   return null;
 }
@@ -169,26 +211,48 @@ export async function detectApps(options: DetectAppsOptions = {}): Promise<AppEn
   const system = await Promise.all(
     ["file-manager", "terminal"]
       .filter((name) => !reserved.has(name))
-      .map((name) => systemLaunchTarget(name, config)),
+      .map(async (name): Promise<AppEntry | null> => {
+        const entry = await systemLaunchTarget(name, config);
+        if (entry !== null || !options.includeUnavailable) return entry;
+        return {
+          name,
+          command: "",
+          label: name === "terminal" ? "Terminal" : "File manager",
+          category: "System",
+          unavailable: unavailableLaunchTarget(name) ?? "Unavailable in this session",
+        };
+      }),
   );
   const builtins = await Promise.all(
     BUILTIN_APPS.filter((entry) => !reserved.has(entry.name)).map((entry) =>
-      detectBuiltin(entry, config.platform, config.which),
+      detectBuiltin(entry, config),
     ),
   );
+  const configured = options.includeUnavailable
+    ? await Promise.all(
+        custom.map(async (entry): Promise<AppEntry> => {
+          const command = await config.which(entry.command);
+          return command
+            ? resolveAppEntry({ ...entry, command })
+            : { ...entry, unavailable: `Executable not found: ${entry.command}` };
+        }),
+      )
+    : custom;
   return [...system, ...builtins]
     .filter((entry): entry is AppEntry => entry !== null)
-    .concat(custom);
+    .concat(configured);
 }
 
 export interface ResolvedApp extends AppEntry {
   args: string[];
 }
 
-export type ResolveAppOptions = DetectAppsOptions;
+export interface ResolveAppOptions extends DetectAppsOptions {
+  validateCustom?: boolean;
+}
 
-function resolveAppEntry(entry: AppEntry): ResolvedApp {
-  const executable = path
+export function resolveAppEntry(entry: AppEntry): ResolvedApp {
+  const executable = path.win32
     .basename(entry.command)
     .replace(/\.(?:exe|cmd|bat)$/i, "")
     .toLowerCase();
@@ -205,17 +269,29 @@ export async function resolveApp(
   const custom = options.customApps ?? (await loadCustomApps(options.env));
   const target = name.toLowerCase();
   const customEntry = custom.find((item) => item.name.toLowerCase() === target);
-  if (customEntry !== undefined) return resolveAppEntry(customEntry);
+  if (customEntry !== undefined) {
+    if (!options.validateCustom) return resolveAppEntry(customEntry);
+    const command = await config.which(customEntry.command);
+    return command === null ? null : resolveAppEntry({ ...customEntry, command });
+  }
   if (target === "file-manager" || target === "terminal") {
     const entry = await systemLaunchTarget(target, config);
     return entry && resolveAppEntry(entry);
   }
-  const builtin = BUILTIN_APPS.find((item) => item.name === target);
-  if (builtin) {
-    const entry = await detectBuiltin(builtin, config.platform, config.which);
-    return entry && resolveAppEntry(entry);
+  const builtinNames =
+    target === "antigravity"
+      ? ["antigravity", "antigravity-app"]
+      : [target === "antigravity-ide" ? "antigravity" : target];
+  for (const builtinName of builtinNames) {
+    const builtin = BUILTIN_APPS.find((item) => item.name === builtinName);
+    if (builtin) {
+      const resolved = await detectBuiltin(builtin, config);
+      if (resolved) return resolved;
+    }
   }
-  return (await config.which(name)) !== null ? resolveAppEntry({ name, command: name }) : null;
+  if (BUILTIN_APPS.some((item) => builtinNames.includes(item.name))) return null;
+  const command = await config.which(name);
+  return command === null ? null : resolveAppEntry({ name, command });
 }
 
 export interface RepoRefMatch {
@@ -388,18 +464,21 @@ export async function launchAppInDirectory(
   });
 }
 
-export function detachedSpawnImpl(request: SpawnRequest): Promise<number> {
+export async function detachedSpawnImpl(request: SpawnRequest): Promise<number> {
+  const executable = resolveWindowsCommand(request.command, request.cwd);
+  if (path.isAbsolute(executable))
+    await access(executable, process.platform === "win32" ? constants.F_OK : constants.X_OK);
   const attempt = (useShell: boolean): Promise<number> =>
     new Promise((resolve, reject) => {
       const child = useShell
-        ? spawn(quoteForShell(request.command, request.args), {
+        ? spawn(quoteForShell(executable, request.args, { cmdShim: isCmdShim(executable) }), {
             cwd: request.cwd,
             stdio: "ignore",
             detached: true,
             shell: true,
             windowsHide: false,
           })
-        : spawn(request.command, request.args, {
+        : spawn(executable, request.args, {
             cwd: request.cwd,
             stdio: "ignore",
             detached: true,
@@ -411,12 +490,14 @@ export function detachedSpawnImpl(request: SpawnRequest): Promise<number> {
         resolve(0);
       });
     });
-  return attempt(false).catch((error: NodeJS.ErrnoException) => {
-    if (error.code === "ENOENT") {
-      return attempt(true);
-    }
-    throw error;
-  });
+  return attempt(process.platform === "win32" && isCmdShim(executable)).catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT" && !path.isAbsolute(executable)) {
+        return attempt(true);
+      }
+      throw error;
+    },
+  );
 }
 
 export interface RunAppInRepoResult {
@@ -424,6 +505,14 @@ export interface RunAppInRepoResult {
   code: number | null;
   dir?: string;
   message?: string;
+}
+
+export function repoLaunchDirectory(root: string, relativePath: string): string {
+  const directory = workspacePath(root, relativePath);
+  if (!statSync(directory, { throwIfNoEntry: false })?.isDirectory()) {
+    throw new Error(`${relativePath} is not on disk as a directory`);
+  }
+  return directory;
 }
 
 export async function runAppInRepo(
@@ -436,12 +525,9 @@ export async function runAppInRepo(
   }
   let repoDir: string;
   try {
-    repoDir = await workspacePath(input.root, match.dir);
+    repoDir = repoLaunchDirectory(input.root, match.dir);
   } catch (error) {
-    return { ok: false, code: 1, message: firstErrorLine(error) };
-  }
-  if (!existsSync(repoDir)) {
-    return { ok: false, code: 1, dir: match.dir, message: `${match.dir} is not on disk` };
+    return { ok: false, code: 1, dir: match.dir, message: firstErrorLine(error) };
   }
   try {
     const code = await launchAppInDirectory(repoDir, input.app, options.spawnImpl);

@@ -52,7 +52,7 @@ In the Cockpit, three panes share the screen. **Scope** opens on the active work
 | `/` `s` `S` `a`   | Search, cycle sort, flip sort direction, select all                                                                                           |
 | `Tab` / `?` / `q` | Cycle pane focus / full shortcut list / quit (double-`q` while a sync runs)                                                                   |
 
-The Open menu groups detected editors, agents, Git clients and your `apps.json` entries. Use `repotruck open <repo> file-manager` for the native file manager or `repotruck open <repo> terminal` for a new terminal window. In an interactive session without a graphical terminal, Repotruck opens a shell in the current terminal. Run `exit` to return to the TUI.
+Press `o` on a repository or a local Gist checkout to choose from detected editors, agents, Git clients and your `apps.json` entries. The editor list includes Cursor, Antigravity IDE, Windsurf and JetBrains IDEs when available. Built-in editors appear when their launchers are on PATH. Search by app name or enter a PATH command to open a folder in an app outside the built-in catalog. Use `repotruck open <repo> file-manager` for the native file manager or `repotruck open <repo> terminal` for a new terminal window. In an interactive session without a graphical terminal, Repotruck opens a shell in the current terminal. Run `exit` to return to the TUI.
 
 The mouse works too — the wheel scrolls, a click focuses and moves the cursor. Themes: `default`, `light` and `contrast`. The dashboard needs Node.js >= 26.4 with `--experimental-ffi` or Bun >= 1.3.14; everything below runs headless on Node.js >= 20.
 

@@ -16,6 +16,12 @@ import { inspectGitDotEntry, repositoryMoveProblem } from "./worktree.ts";
 
 type Git = ReturnType<typeof gitWithTokenAuth>;
 export type GistLocalState = "missing" | "clean" | "dirty" | "invalid";
+
+export class GistCheckoutMissingError extends Error {
+  constructor() {
+    super("Clone the Gist before opening it");
+  }
+}
 export const GIST_CHECKOUT_DIR = "gists";
 export const LEGACY_GIST_CHECKOUT_DIR = `.repotruck/${GIST_CHECKOUT_DIR}`;
 
@@ -149,7 +155,7 @@ export class GistGit {
 
   async localPath(id: string): Promise<string> {
     const directory = this.checkoutPath(id);
-    if (!existsSync(directory)) throw new Error("Clone the Gist before opening it");
+    if (!existsSync(directory)) throw new GistCheckoutMissingError();
     try {
       await this.checkout(directory, id);
     } catch {

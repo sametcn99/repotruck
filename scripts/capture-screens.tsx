@@ -433,8 +433,7 @@ async function main(): Promise<void> {
   store.closeModal();
 
   await store.openOpenModal("devuser/primary");
-  await waitFor(() => snapshot().modal?.type === "open");
-  await shot("open-modal");
+  await shot("open-modal", ["Search apps", "Cursor", "Antigravity IDE"]);
   store.closeModal();
 
   store.openDetailModal("devuser/primary");

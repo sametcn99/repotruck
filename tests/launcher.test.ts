@@ -6,6 +6,7 @@ import type { RepotruckConfig } from "../src/services/config.ts";
 import {
   type AppEntry,
   BUILTIN_APPS,
+  detachedSpawnImpl,
   detectApps,
   listAliases,
   loadCustomApps,
@@ -164,6 +165,55 @@ describe("detectApps", () => {
 });
 
 describe("resolveApp", () => {
+  test("lists Cursor, Antigravity IDE and Antigravity CLI only when their PATH commands exist", async () => {
+    const binaries = new Map([
+      ["cursor", "C:\\bin\\Cursor.exe"],
+      ["Antigravity IDE.exe", "C:\\bin\\Antigravity IDE.exe"],
+      ["agy", "C:\\bin\\agy.exe"],
+      ["antigravity", "C:\\bin\\Antigravity.exe"],
+    ]);
+    const opts = {
+      platform: "win32" as const,
+      env: {},
+      interactive: false,
+      customApps: [],
+      whichImpl: async (candidate: string) => binaries.get(candidate) ?? null,
+    };
+    const apps = await detectApps(opts);
+    expect(apps.map(({ name, command, category }) => [name, command, category])).toEqual([
+      ["cursor", binaries.get("cursor"), "Editors & IDEs"],
+      ["antigravity", binaries.get("Antigravity IDE.exe"), "Editors & IDEs"],
+      ["antigravity-app", binaries.get("antigravity"), "Agents"],
+      ["agy", binaries.get("agy"), "Agents"],
+    ]);
+    expect(await resolveApp("antigravity-ide", opts)).toMatchObject({
+      command: binaries.get("Antigravity IDE.exe"),
+      args: ["{repoDir}"],
+      interaction: "desktop",
+    });
+    binaries.delete("Antigravity IDE.exe");
+    binaries.delete("cursor");
+    expect((await detectApps(opts)).map(({ name }) => name)).toEqual(["antigravity-app", "agy"]);
+    expect(await resolveApp("antigravity", opts)).toMatchObject({ name: "antigravity-app" });
+  });
+
+  test("chooser reports unavailable system and custom targets with a reason", async () => {
+    const opts = {
+      platform: "linux" as const,
+      env: {},
+      interactive: false,
+      includeUnavailable: true,
+      customApps: [{ name: "broken", command: "no-editor" }],
+      whichImpl: async () => null,
+    };
+    expect(await detectApps(opts)).toMatchObject([
+      { name: "file-manager", unavailable: expect.any(String) },
+      { name: "terminal", unavailable: expect.any(String) },
+      { name: "broken", unavailable: "Executable not found: no-editor" },
+    ]);
+    expect(await resolveApp("broken", { ...opts, validateCustom: true })).toBeNull();
+  });
+
   test("custom wins before builtin", async () => {
     const resolved = await resolveApp("vscode", {
       customApps: [{ name: "vscode", command: "code-insiders" }],
@@ -175,7 +225,7 @@ describe("resolveApp", () => {
   test("builtin resolves only when on PATH", async () => {
     expect(
       (await resolveApp("claude", { whichImpl: async () => "C:\\bin\\claude.exe" }))!.command,
-    ).toBe("claude");
+    ).toBe("C:\\bin\\claude.exe");
     expect(await resolveApp("claude", { whichImpl: async () => null })).toBeNull();
   });
 
@@ -184,7 +234,7 @@ describe("resolveApp", () => {
       customApps: [],
       whichImpl: async (command) => `C:\\bin\\${command}.exe`,
     });
-    expect(resolved).toEqual({ name: "marker", command: "marker", args: [] });
+    expect(resolved).toEqual({ name: "marker", command: "C:\\bin\\marker.exe", args: [] });
   });
 
   test("unknown app with nothing on PATH returns null", async () => {
@@ -224,6 +274,13 @@ describe("resolveRepoRef", () => {
 });
 
 describe("runAppInRepo", () => {
+  test("a desktop launcher removed after detection fails without reporting a successful spawn", async () => {
+    const cwd = tempConfigDir();
+    await expect(
+      detachedSpawnImpl({ command: path.join(cwd, "missing-editor"), cwd, args: [] }),
+    ).rejects.toHaveProperty("code", "ENOENT");
+  });
+
   const config = configWith([{ owner: "acme", name: "api", relativePath: "acme/source/api" }]);
   const app = { name: "marker", command: "node", args: ["-e", "ok"] };
 

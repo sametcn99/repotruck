@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.10] - 2026-12-03
+
+### Added
+
+- Press `o` on a repository or Gist to open the same searchable application picker. Search by app name or enter an executable on PATH.
+- Recognize Antigravity IDE, Windsurf, CLion, GoLand, and PhpStorm alongside Cursor and the existing editors when their launchers are on PATH. List the standalone Antigravity app and CLI separately.
+
+### Fixed
+
+- Show the checkout path and explain why a system or custom launcher is unavailable. Use the resolved executable and pass the exact checkout path to the app.
+- Open a valid local Gist regardless of the active filter. Offer to clone a missing Gist from the picker.
+- Give terminal apps control of the terminal for both repositories and Gists. Restore the TUI after exit and preserve the Gist search and cursor.
+
 ## [1.0.9] - 2026-12-03
 
 ### Added

@@ -1,31 +1,97 @@
 import { firstErrorLine } from "../../services/cloner.ts";
+import { GistCheckoutMissingError } from "../../services/gistGit.ts";
+import {
+  type AppEntry,
+  launchAppInDirectory,
+  repoLaunchDirectory,
+  resolveAppEntry,
+  resolveRepoRef,
+} from "../../services/launcher.ts";
+import { loadWorkspace } from "../../services/workspace.ts";
 import {
   findTrackedEntryInRoot,
   performCreateWorktree,
   performOpenWorktreeModal,
   performRemoveWorktree,
-  performRunOpenApp,
   performSubmitAlias,
   resolveCurrentAliasFor,
 } from "./modalWorkflows.ts";
 import { StorePages } from "./StorePages.ts";
+import type { OpenAppModal, OpenLocation } from "./types.ts";
 
 export class StoreModals extends StorePages {
-  openOpenModal = async (key: string): Promise<void> => {
+  private async openLocation(root: string, { target, key }: OpenAppModal): Promise<OpenLocation> {
+    try {
+      if (target === "gist") return { path: await this.gistService().localPath(key, true) };
+      const match = resolveRepoRef(await loadWorkspace(root), key);
+      if (!match) throw new Error(`Repository not tracked: ${key}`);
+      return { path: repoLaunchDirectory(root, match.dir) };
+    } catch (error) {
+      const missingGist = error instanceof GistCheckoutMissingError;
+      const canSync = missingGist && this.hasGistSession();
+      return {
+        error:
+          missingGist && !canSync ? "Sign in to GitHub to clone this Gist" : firstErrorLine(error),
+        canSync,
+      };
+    }
+  }
+
+  openOpenModal = async (
+    key: string,
+    target: "repository" | "gist" = "repository",
+  ): Promise<void> => {
     const operation = this.workspaceOperation("openOpenModal");
-    const { set: update } = operation;
-    const openModal: typeof this.openModal = (modal) => {
-      if (operation.current()) this.openModal(modal);
+    const modal: OpenAppModal = {
+      type: "open",
+      key,
+      target,
+      apps: null,
+      location: null,
+      busy: false,
     };
     try {
-      openModal({ type: "open", key, apps: null });
-      try {
-        const apps = await this.deps.detectAppsFn({ env: process.env });
-        if (this.state.modal?.type === "open") update({ modal: { type: "open", key, apps } });
-      } catch (error) {
-        if (this.state.modal?.type === "open") update({ modal: { type: "open", key, apps: [] } });
-        update({ modalError: firstErrorLine(error) });
+      this.openModal(modal);
+      const [location, discovery] = await Promise.all([
+        this.openLocation(operation.root, modal),
+        this.deps.detectAppsFn({ env: process.env, includeUnavailable: true }).then(
+          (apps) => ({ apps, error: null }),
+          (error) => ({ apps: [], error: firstErrorLine(error) }),
+        ),
+      ]);
+      if (this.state.modal === modal) {
+        operation.set({
+          modal: { ...modal, apps: discovery.apps, location },
+          modalError: discovery.error,
+        });
       }
+    } finally {
+      operation.finish();
+    }
+  };
+
+  resolveOpenApp = (query: string) => this.deps.resolveAppFn(query);
+
+  syncGistForOpen = async (): Promise<void> => {
+    const modal = this.state.modal;
+    if (
+      modal?.type !== "open" ||
+      modal.target !== "gist" ||
+      modal.busy ||
+      !modal.location ||
+      !("canSync" in modal.location && modal.location.canSync)
+    )
+      return;
+    const operation = this.workspaceOperation("syncGistForOpen");
+    const pending = { ...modal, busy: true };
+    this.set({ modal: pending, modalError: null });
+    try {
+      const [result] = await this.gistService().sync([modal.key]);
+      if (result?.error) throw new Error(result.error);
+      if (operation.current() && this.state.modal === pending)
+        await this.openOpenModal(modal.key, "gist");
+    } catch (error) {
+      if (this.state.modal === pending) operation.set({ modal, modalError: firstErrorLine(error) });
     } finally {
       operation.finish();
     }
@@ -143,17 +209,53 @@ export class StoreModals extends StorePages {
     }
   };
 
-  runOpenApp = async (appName: string, desktop = false): Promise<number> => {
-    if (this.state.modal?.type !== "open") return 1;
-    const root = this.rootValue,
-      key = this.state.modal.key;
-    this.closeModal();
-    const res = await performRunOpenApp(root, key, appName, this.deps);
-    if (root !== this.rootValue) return res.code;
-    if (res.error !== undefined || (desktop && res.code !== 0)) {
-      this.pushStatus("FAILED", "[open]", res.error ?? `${appName} exited with code ${res.code}`);
+  runOpenApp = async (
+    app: AppEntry | string,
+    suspend?: (run: () => Promise<number>) => Promise<void>,
+  ): Promise<number> => {
+    const modal = this.state.modal;
+    if (modal?.type !== "open" || modal.busy) return 1;
+    const operation = this.workspaceOperation("runOpenApp");
+    const pending = { ...modal, busy: true };
+    this.set({ modal: pending, modalError: null });
+    try {
+      const resolved =
+        typeof app === "string" ? await this.resolveOpenApp(app) : resolveAppEntry(app);
+      if (!resolved) throw new Error(`Application unavailable: ${app}`);
+      if (resolved.unavailable) throw new Error(resolved.unavailable);
+      if (!operation.current() || this.state.modal !== pending) return 1;
+      const location = await this.openLocation(operation.root, modal);
+      if (!operation.current() || this.state.modal !== pending) return 1;
+      if ("error" in location) {
+        operation.set({ modal: { ...modal, location } });
+        return 1;
+      }
+      const launch = () => launchAppInDirectory(location.path, resolved, this.deps.spawnImpl);
+      if (resolved.interaction !== "desktop" && suspend) {
+        let code = 1;
+        this.closeModal();
+        await suspend(async () => {
+          if (operation.current()) code = await launch();
+          return code;
+        });
+        return code;
+      }
+      const code = await launch();
+      if (this.state.modal === pending && operation.current()) {
+        if (code !== 0)
+          operation.set({
+            modal,
+            modalError: `${resolved.label ?? resolved.name} exited with code ${code}`,
+          });
+        else this.closeModal();
+      }
+      return code;
+    } catch (error) {
+      if (this.state.modal === pending) operation.set({ modal, modalError: firstErrorLine(error) });
+      return 1;
+    } finally {
+      operation.finish();
     }
-    return res.code;
   };
 
   openMoveModal = async (key: string): Promise<void> => {

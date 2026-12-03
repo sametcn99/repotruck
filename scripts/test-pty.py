@@ -16,7 +16,7 @@ import sys
 import termios
 import time
 
-runtime, entry, marker, expected_cwd, moved_cwd, config_file = sys.argv[1:]
+runtime, entry, marker, expected_cwd, moved_cwd, config_file, gist_dir = sys.argv[1:]
 pid, master = pty.fork()
 if pid == 0:
     os.environ.pop("DISPLAY", None)
@@ -153,6 +153,26 @@ try:
     before_resume = len(output)
     os.write(master, b"exit\r")
     pump_until(lambda: "1 repositories" in screen_text(before_resume))
+    os.write(master, b"vj")
+    gist_id = os.path.basename(gist_dir)
+    pump_until(lambda: gist_id in screen_text())
+    os.write(master, b"/")
+    pump_until(lambda: "Search Gists" in screen_text())
+    gist_query = gist_id[:8]
+    os.write(master, gist_query.encode("ascii") + b"\r")
+    pump_until(lambda: "filter: " + gist_query in screen_text())
+    os.write(master, b"o")
+    pump_until(lambda: "Gist: " + gist_id in screen_text() and "Open in terminal (current)" in screen_text())
+    os.write(master, b"terminal")
+    pump_until(lambda: "1–1 of 1 apps" in screen_text())
+    before_shell = len(output)
+    os.write(master, b"\r")
+    pump_until(lambda: b"REPOTRUCK_TEST_SHELL_READY> " in output[before_shell:])
+    os.write(master, b'printf "REPOTRUCK_GIST_CWD=%s\\n" "$PWD"\r')
+    pump_until(lambda: ("REPOTRUCK_GIST_CWD=" + gist_dir).encode("utf-8") in output[before_shell:])
+    before_resume = len(output)
+    os.write(master, b"exit\r")
+    pump_until(lambda: "filter: " + gist_query in screen_text(before_resume) and gist_id in screen_text(before_resume))
     os.write(master, b"q")
     deadline = time.monotonic() + 5
     status = None
@@ -168,7 +188,7 @@ try:
                 pass
     assert status is not None, "TUI did not release terminal and exit"
     assert os.waitstatus_to_exitcode(status) == 0, status
-    print(json.dumps({"pty": "passed", "appExit": 17, "resumeCycles": 2, "fallbackShell": expected_cwd, "cwd": launched["cwd"], "argv": launched["args"], "undo": {"restored": expected_cwd, "removedMovedPath": moved_cwd, "alias": "api -> acme/source/api"}, "bytes": len(output)}, ensure_ascii=False))
+    print(json.dumps({"pty": "passed", "appExit": 17, "resumeCycles": 2, "fallbackShell": expected_cwd, "gistShell": gist_dir, "cwd": launched["cwd"], "argv": launched["args"], "undo": {"restored": expected_cwd, "removedMovedPath": moved_cwd, "alias": "api -> acme/source/api"}, "bytes": len(output)}, ensure_ascii=False))
 finally:
     try:
         os.kill(pid, signal.SIGKILL)
