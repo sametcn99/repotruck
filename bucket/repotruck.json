@@ -1,18 +1,18 @@
 {
-  "version": "1.0.9",
+  "version": "1.0.10",
   "description": "Organize and sync GitHub repositories and Gists",
   "homepage": "https://sametcn99.github.io/repotruck/",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/sametcn99/repotruck/releases/download/v1.0.9/repotruck-1.0.9-windows-x64.zip",
-      "hash": "c06d29484e8b8f590f086fbe5ed621ba77d0392bc38104bfd1f26a07f48e59e6",
-      "extract_dir": "repotruck-1.0.9-windows-x64"
+      "url": "https://github.com/sametcn99/repotruck/releases/download/v1.0.10/repotruck-1.0.10-windows-x64.zip",
+      "hash": "37dd7beeb1caf451144f7421e84fe1266821d77338238688d57cef09ea4e54fc",
+      "extract_dir": "repotruck-1.0.10-windows-x64"
     },
     "arm64": {
-      "url": "https://github.com/sametcn99/repotruck/releases/download/v1.0.9/repotruck-1.0.9-windows-arm64.zip",
-      "hash": "5a2660110f380640e1399c343055ff2f2198617bc99380bbe4ce446542d13340",
-      "extract_dir": "repotruck-1.0.9-windows-arm64"
+      "url": "https://github.com/sametcn99/repotruck/releases/download/v1.0.10/repotruck-1.0.10-windows-arm64.zip",
+      "hash": "b8722501b39792e566c7bd610d3aa93d2016a445eef48ae34a8f426b5a477785",
+      "extract_dir": "repotruck-1.0.10-windows-arm64"
     }
   },
   "bin": "repotruck.exe",

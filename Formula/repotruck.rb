@@ -1,20 +1,20 @@
 class Repotruck < Formula
   desc "Organize and sync GitHub repositories and Gists"
   homepage "https://sametcn99.github.io/repotruck/"
-  version "1.0.9"
+  version "1.0.10"
   license "MIT"
 
   depends_on :macos
   depends_on "git"
 
   on_intel do
-    url "https://github.com/sametcn99/repotruck/releases/download/v1.0.9/repotruck-1.0.9-macos-x64.tar.gz"
-    sha256 "2af73417bbe8e8866f191a82b8853226a5a99a7f3a115a62bd70a01cc3af9d0b"
+    url "https://github.com/sametcn99/repotruck/releases/download/v1.0.10/repotruck-1.0.10-macos-x64.tar.gz"
+    sha256 "78ea9b39eda725e0199f1a82385356c57b35d46273c4e28174ef8c9842e8778e"
   end
 
   on_arm do
-    url "https://github.com/sametcn99/repotruck/releases/download/v1.0.9/repotruck-1.0.9-macos-arm64.tar.gz"
-    sha256 "c2010adfef842024d1ce840f30883e2c82b68c34a513eb43c36cfa6e9d8d0819"
+    url "https://github.com/sametcn99/repotruck/releases/download/v1.0.10/repotruck-1.0.10-macos-arm64.tar.gz"
+    sha256 "e2718526135486a74f501b852b3470b7ecc59da056400df7aa29f61b614f548a"
   end
 
   def install
