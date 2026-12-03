@@ -34,7 +34,6 @@ export function GistsView({
   const setCursor = (cursor: number) => store.setGistPosition({ cursor });
   const mounted = useRef(false);
   const online = store.hasGistSession();
-  const gistLauncherOpen = snapshot.modal?.type === "open" && snapshot.modal.target === "gist";
   const filter = snapshot.gistFilter;
   const filterLabel =
     filter === "local-untracked"
@@ -95,13 +94,14 @@ export function GistsView({
     }
   }, [store, filter]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: cloning from the picker changes the local checkout inventory.
   useEffect(() => {
     mounted.current = true;
-    if (!gistLauncherOpen) run(reload);
+    run(reload);
     return () => {
       mounted.current = false;
     };
-  }, [gistLauncherOpen, reload, run]);
+  }, [snapshot.gistCheckoutRevision, reload, run]);
 
   function close() {
     setMode({ kind: "list" });

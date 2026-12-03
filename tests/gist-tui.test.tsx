@@ -87,6 +87,7 @@ test("Gists keyboard workflow edits and creates multiline files, opens local cop
     await waitFrame("second line");
     keys.pressEscape();
     await waitFrame("1 Gists");
+    const requestsBeforeOpen = requests.filter(({ route }) => route === "/gists").length;
     keys.pressKey("o");
     await waitFrame("Editors & IDEs · Antigravity IDE");
     expect(renderer.captureCharFrame()).toContain("Editors & IDEs · Cursor");
@@ -94,6 +95,7 @@ test("Gists keyboard workflow edits and creates multiline files, opens local cop
     keys.pressEnter();
     await waitFrame("1 Gists");
     expect(opened).toEqual([{ cwd: directory, args: [directory], command: "antigravity-ide" }]);
+    expect(requests.filter(({ route }) => route === "/gists")).toHaveLength(requestsBeforeOpen);
 
     keys.pressKey("e");
     await waitFrame("Edit Gist on GitHub");

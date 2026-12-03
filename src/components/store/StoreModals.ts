@@ -88,6 +88,7 @@ export class StoreModals extends StorePages {
     try {
       const [result] = await this.gistService().sync([modal.key]);
       if (result?.error) throw new Error(result.error);
+      operation.set({ gistCheckoutRevision: this.state.gistCheckoutRevision + 1 });
       if (operation.current() && this.state.modal === pending)
         await this.openOpenModal(modal.key, "gist");
     } catch (error) {

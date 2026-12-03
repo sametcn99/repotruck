@@ -256,6 +256,7 @@ export class Store extends StoreModals {
       dashboardInventory: null,
       gistFilter: "all",
       gistPosition: { query: "", cursor: 0 },
+      gistCheckoutRevision: 0,
       inspector: null,
       detailData: null,
       healthData: null,

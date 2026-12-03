@@ -102,6 +102,7 @@ export function buildInitialSnapshot(root: string): StoreSnapshot {
     dashboard: emptyDashboard(),
     gistFilter: "all",
     gistPosition: { query: "", cursor: 0 },
+    gistCheckoutRevision: 0,
     pinnedCount: 0,
     sortKey: "default",
     sortDescending: false,

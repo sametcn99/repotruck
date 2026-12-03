@@ -315,6 +315,7 @@ export interface StoreSnapshot {
   dashboard: DashboardData;
   gistFilter: GistFilter;
   gistPosition: GistListPosition;
+  gistCheckoutRevision: number;
   pinnedCount: number;
   sortKey: SortKey;
   sortDescending: boolean;
