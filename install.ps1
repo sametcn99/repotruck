@@ -4,6 +4,22 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
+function Move-InstallDirectory {
+    param([string] $Source, [string] $Destination)
+
+    for ($attempt = 1; ; $attempt++) {
+        try {
+            [IO.Directory]::Move($Source, $Destination)
+            return
+        } catch {
+            # Windows can briefly lock the directory after extracting or running its executable.
+            $code = $_.Exception.GetBaseException().HResult -band 0xFFFF
+            if ($attempt -ge 20 -or $code -notin 5, 32, 33) { throw }
+            Start-Sleep -Milliseconds 250
+        }
+    }
+}
+
 function Install-Repotruck {
     $ProgressPreference = 'SilentlyContinue'
     $releaseUrl = $env:REPOTRUCK_INSTALL_RELEASES_URL
@@ -71,11 +87,11 @@ function Install-Repotruck {
         $detected = & $exe --version
         if ($LASTEXITCODE -ne 0 -or "$detected".Trim() -cne $number) { throw 'Archive version mismatch' }
         [IO.File]::WriteAllText((Join-Path $candidate 'install-channel'), 'installer')
-        if (Test-Path -LiteralPath $current) { [IO.Directory]::Move($current, $backup) }
+        if (Test-Path -LiteralPath $current) { Move-InstallDirectory $current $backup }
         try {
-            [IO.Directory]::Move($candidate, $current)
+            Move-InstallDirectory $candidate $current
         } catch {
-            if (Test-Path -LiteralPath $backup) { [IO.Directory]::Move($backup, $current) }
+            if (Test-Path -LiteralPath $backup) { Move-InstallDirectory $backup $current }
             throw
         }
 
