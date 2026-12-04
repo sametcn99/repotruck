@@ -235,8 +235,11 @@ describe("real Git edge states", () => {
     expect(result.phase).toBe("failed");
     expect(result.message).toContain("does not support blobless");
     expect(existsSync(f.repoDir)).toBe(false);
-    expect((await cloneOrUpdate(remote.target)).phase).toBe("done");
-  });
+    expect(
+      readdirSync(path.dirname(f.repoDir)).filter((name) => name.startsWith(".repotruck-clone-")),
+    ).toEqual([]);
+    expect(await cloneOrUpdate(remote.target)).toMatchObject({ phase: "done" });
+  }, 15000);
 
   test("[E40] known fork source survives unavailable lookup; unknown source is skipped without moving", async () => {
     const f = fixture();
