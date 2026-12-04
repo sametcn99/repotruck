@@ -75,7 +75,7 @@ async function tryAcquire(
   now: () => number,
   staleLockMs: number,
   afterStaleObservation?: () => Promise<void>,
-): Promise<boolean> {
+): Promise<boolean | NodeJS.ErrnoException> {
   const recoveryPath = `${lockPath}.recovery`;
   try {
     const recovery = await stat(recoveryPath);
@@ -98,7 +98,15 @@ async function tryAcquire(
   }
   try {
     await mkdir(path.dirname(lockPath), { recursive: true });
-    const handle = await open(lockPath, "wx");
+    let handle: Awaited<ReturnType<typeof open>>;
+    try {
+      handle = await open(lockPath, "wx");
+    } catch (error) {
+      const openError = error as NodeJS.ErrnoException;
+      // Windows can deny an exclusive open while another process deletes the lock file.
+      if (process.platform === "win32" && openError.code === "EPERM") return openError;
+      throw error;
+    }
     try {
       await handle.write(token);
     } finally {
@@ -194,8 +202,16 @@ export async function withWorkspaceLock<T>(
     const deadline = now() + waitMs;
 
     for (;;) {
-      if (await tryAcquire(lockPath, token, now, staleLockMs, deps.afterStaleObservation)) break;
+      const acquired = await tryAcquire(
+        lockPath,
+        token,
+        now,
+        staleLockMs,
+        deps.afterStaleObservation,
+      );
+      if (acquired === true) break;
       if (now() >= deadline) {
+        if (acquired !== false) throw acquired;
         let ageSeconds = 0;
         try {
           const info = await stat(lockPath);
