@@ -107,7 +107,8 @@ async function closeChildren(
   const platform = options.platform ?? process.platform;
   const terminateChild = options.terminate ?? ((child, force) => terminate(child, force, platform));
   const graceMs = options.graceMs ?? 120;
-  const reapTimeoutMs = options.reapTimeoutMs ?? 900;
+  // Spawning taskkill and walking the Windows process tree can take longer than sending a signal.
+  const reapTimeoutMs = options.reapTimeoutMs ?? (platform === "win32" ? 3000 : 900);
   const active = () => children.filter((child) => !closedChildren.has(child));
   const request = async (items: ChildProcess[], force: boolean) => {
     const outcomes = await Promise.allSettled(items.map((child) => terminateChild(child, force)));

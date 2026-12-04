@@ -456,7 +456,7 @@ describe("SDK, protocol and process boundaries", () => {
       }
       await closing;
       expect(closeResolved).toBe(true);
-      expect(Date.now() - started).toBeLessThan(1000);
+      expect(Date.now() - started).toBeLessThan(process.platform === "win32" ? 7000 : 1000);
       await request;
     } finally {
       if (pid) {

@@ -62,6 +62,20 @@ describe("process scope shutdown", () => {
     child.emit("close", null, "SIGKILL");
   });
 
+  test("allows Windows tree termination to finish after the POSIX deadline", async () => {
+    const signal = new AbortController().signal;
+    const child = childProcess(4107);
+    trackChild(child, signal);
+
+    await closeProcessScope(signal, {
+      platform: "win32",
+      terminate: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 1100));
+        child.emit("close", null, "SIGKILL");
+      },
+    });
+  });
+
   test("shares abort and repeated close calls while the process tree is closing", async () => {
     const controller = new AbortController();
     const child = childProcess(4104);
