@@ -77,6 +77,8 @@ export function register(program: Command, ctx: CliContext): void {
                 lastSync: status.lastSync,
                 repos: repos.map((r) => ({
                   key: r.key,
+                  relativePath: r.relativePath,
+                  aliases: r.aliases,
                   line: r.line,
                   dirty: r.dirty,
                   ahead: r.ahead,

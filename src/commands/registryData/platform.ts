@@ -14,6 +14,36 @@ export const PLATFORM_COMMANDS: readonly CommandSpec[] = [
     requires: [],
     flags: [],
   },
+  {
+    id: "about.star-status",
+    path: "about star-status",
+    title: "Check project star",
+    group: "Platform",
+    summary: "Check the repotruck star for the authenticated github.com account",
+    args: [],
+    surface: { kind: "view", view: "about" },
+    requires: ["auth"],
+    flags: [jsonFlag("star result as JSON")],
+  },
+  {
+    id: "about.star",
+    path: "about star",
+    title: "Star repotruck",
+    group: "Platform",
+    summary: "Star repotruck using the account returned by about star-status",
+    args: [],
+    surface: { kind: "view", view: "about" },
+    requires: ["auth"],
+    flags: [
+      f(
+        "--account",
+        "string",
+        "GitHub login returned by about star-status",
+        "Current GitHub login",
+      ),
+      jsonFlag("star result as JSON"),
+    ],
+  },
   // ---- platform -----------------------------------------------------------
   {
     id: "auth.login",

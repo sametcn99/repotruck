@@ -59,7 +59,7 @@ export async function buildCliProgram(
     }
   });
 
-  registerAbout(cmd);
+  registerAbout(cmd, ctx);
   registerClone(cmd, ctx);
   registerCreate(cmd, ctx);
   registerDiscover(cmd, ctx);

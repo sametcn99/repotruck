@@ -190,6 +190,44 @@ afterAll(() => {
   }
 });
 
+test("about star checks the selected GitHub account before issuing a single write", async () => {
+  const calls: string[] = [];
+  let starred = false;
+  const overrides: Partial<CliContext> = {
+    requireAuth: async (options) => {
+      expect(options?.interactive).toBe(false);
+      return { token: "test-session", method: "env" };
+    },
+    buildGithub: () =>
+      ({
+        getUserLogin: async () => "acme",
+        isProjectStarred: async () => {
+          calls.push("check");
+          return starred;
+        },
+        starProject: async () => {
+          calls.push("star");
+          starred = true;
+        },
+      }) as ReturnType<CliContext["buildGithub"]>,
+  };
+  const status = await runCli(["about", "star-status", "--json"], overrides);
+  expect(JSON.parse(status.stdout)).toMatchObject({ ok: true, account: "acme", starred: false });
+  const wrongAccount = await runCli(
+    ["about", "star", "--account", "another-user", "--json"],
+    overrides,
+  );
+  expect(JSON.parse(wrongAccount.stdout)).toMatchObject({ ok: false });
+  expect(calls).toEqual(["check"]);
+
+  const args = ["about", "star", "--account", "acme", "--json"];
+  const first = await runCli(args, overrides);
+  const second = await runCli(args, overrides);
+  expect(JSON.parse(first.stdout)).toMatchObject({ ok: true, account: "acme", starred: true });
+  expect(JSON.parse(second.stdout)).toMatchObject({ ok: true, account: "acme", starred: true });
+  expect(calls).toEqual(["check", "check", "star", "check", "check"]);
+});
+
 describe("in-process CLI settings, root, presets, auth, update, doctor, and completions", () => {
   test("config get/set/unset/list and boundary validation", async () => {
     const wsRoot = makeTempDir("rt-cli-cfgroot-");

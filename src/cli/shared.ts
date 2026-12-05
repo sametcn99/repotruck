@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { isPresetId, PRESET_IDS, type PresetRef } from "../presets/index.ts";
-import { AuthError, getAuthInfo } from "../services/auth.ts";
+import { AuthError, type GetAuthInfoOptions, getAuthInfo } from "../services/auth.ts";
 import { type CloneProgress, type EmitProgress, firstErrorLine } from "../services/cloner.ts";
 import { appConfigDir, CONFIG_FILENAME } from "../services/config.ts";
 import { fileEtagCache, GitHubService } from "../services/github.ts";
@@ -113,8 +113,8 @@ export function jsonEmit(): (p: CloneProgress) => void {
   };
 }
 
-export function requireAuth() {
-  return getAuthInfo(process.env);
+export function requireAuth(options?: GetAuthInfoOptions) {
+  return getAuthInfo(process.env, options);
 }
 
 /**
