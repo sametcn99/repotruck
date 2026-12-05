@@ -60,6 +60,10 @@ If the dashboard runtime is missing, every headless subcommand still works; `rep
 
 You need [git](https://git-scm.com) on your `PATH` and a GitHub account (github.com or GitHub Enterprise). Authentication is resolved automatically — `REPOTRUCK_TOKEN`, then the [GitHub CLI](https://cli.github.com) (`gh auth login`, recommended), then a cached device-flow token.
 
+### Omarchy
+
+[repotruck-omarchy](https://github.com/sametcn99/repotruck-omarchy) puts workspace status and local repository shortcuts in your Omarchy bar. See the plugin README for installation and compatibility.
+
 ## Quick start
 
 Sign in, set the default workspace for your local checkouts, and sync your personal repositories into a new workspace.

@@ -408,8 +408,10 @@ export class GitHubService implements GitHubRepoReader, GitHubRepoCreator {
     return results;
   }
 
-  async getUserLogin(): Promise<string> {
-    const { data } = await this.wrap(() => this.octokit.rest.users.getAuthenticated());
+  async getUserLogin(signal?: AbortSignal): Promise<string> {
+    const { data } = await this.wrap(() =>
+      this.octokit.rest.users.getAuthenticated({ request: { signal } }),
+    );
     return data.login;
   }
 

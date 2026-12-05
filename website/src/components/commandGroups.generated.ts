@@ -817,8 +817,19 @@ export const COMMAND_GROUPS: readonly CommandGroup[] = [
       {
         name: "about",
         summary: "Application description and GitHub project link",
-        usage: "repotruck about",
+        usage:
+          "repotruck about [options] | repotruck about star-status [options] | repotruck about star [options]",
         examples: ["repotruck --about", "repotruck about"],
+        flags: [
+          {
+            flag: "--json",
+            description: "machine-readable JSON output",
+          },
+          {
+            flag: "--account <account>",
+            description: "GitHub login returned by about star-status",
+          },
+        ],
       },
       {
         name: "auth",

@@ -436,6 +436,8 @@ export interface RemoteHealthReader {
 export interface RepoStatusLine {
   key: string;
   line: string;
+  relativePath?: string;
+  aliases?: string[];
   dirty?: boolean;
   ahead?: number;
   behind?: number;
@@ -473,9 +475,17 @@ export async function workspaceStatus(
     config.repos.map((entry) =>
       limit(async (): Promise<RepoStatusLine> => {
         const key = entryKey(entry);
+        const relativePath = entry.relativePath;
+        const aliases = aliasByPath.get(relativePath.toLowerCase()) ?? [];
         const dir = path.join(root, ...entry.relativePath.split("/"));
         if (!existsSync(dir)) {
-          return { key, line: `${key} \u2014 MISSING on disk`, missing: true };
+          return {
+            key,
+            relativePath,
+            aliases,
+            line: `${key} \u2014 MISSING on disk`,
+            missing: true,
+          };
         }
         const worktree = isLinkedWorktree(dir);
         const git = simpleGit(dir);
@@ -511,8 +521,7 @@ export async function workspaceStatus(
         if (worktree) parts.push("worktree");
         parts.push(`category ${entry.category}`);
         if (entry.custom === true) parts.push("custom");
-        const aliases = aliasByPath.get(entry.relativePath.toLowerCase());
-        if (aliases !== undefined && aliases.length > 0) {
+        if (aliases.length > 0) {
           parts.push(`alias ${aliases.join(", ")}`);
         }
         let details: DetailedGitStatus | undefined;
@@ -535,6 +544,8 @@ export async function workspaceStatus(
         }
         return {
           key,
+          relativePath,
+          aliases,
           line: `${key} \u2014 ${parts.join(", ")}`,
           dirty: isDirty,
           ahead: aheadNum,
