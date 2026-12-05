@@ -9,24 +9,84 @@ repotruck mirrors your GitHub into a predictable local workspace: every reposito
 
 > **[Read the full documentation](https://sametcn99.github.io/repotruck/)** — every command and flag, the 16 built-in presets, MCP tools, settings, keyboard shortcuts and the reference.
 
-The **About** page is available from the TUI's System menu or `v` then `o`. Run
-`repotruck --about` (or `repotruck about`) for the same description and GitHub link without opening the TUI.
-The TUI checks your current GitHub session and shows **Give star** only when you have not starred the project. Click it once (or press `s` / Enter); the button disappears after GitHub confirms the star. Press `r` to retry a failed status check.
+[Quick start](#quick-start) · [Dashboard](#the-dashboard) · [CLI](#headless-cli) · [Coding agents and MCP](#coding-agents)
 
-## GitHub Gists
+## Install
 
-Open **Gists** with `v j` in the dashboard and use `?` for shortcuts. Personal and all workspace syncs clone your public and secret Gists under `gists/<id>` at the workspace root. On sync or during `repotruck workspaces migrate`, existing checkouts under `.repotruck/gists/<id>` move to the new location with their local Git history and changes. Use `repotruck sync --no-gists` to sync repositories only. Secret Gists are accessible to anyone who has their link.
+The standalone distribution includes the dashboard, CLI, and MCP server and runs without Node.js, Bun, or npm. It supports x64 and ARM64 on Linux with glibc, macOS, and Windows.
 
-```bash
-repotruck gist list
-repotruck gist clone <gist-url>
-repotruck gist open <gist-id> vscode
-repotruck gist create --file notes.md
-repotruck gist edit <gist-id> --file notes.md --description "Updated notes"
-repotruck gist push <gist-id>
+**Linux, macOS, or Git Bash on Windows**
+
+```sh
+curl -fsSL https://github.com/sametcn99/repotruck/releases/latest/download/install.sh | sh
 ```
 
-`gist sync` with no IDs includes account and tracked Gists. The workspace's generated `AGENTS.md` links to tracked Gist checkouts. Stage and commit local changes with Git before using `gist push`. `gist delete <gist-id> --yes` deletes the Gist on GitHub and keeps the local checkout. Set `--public` to create a public Gist. To create, edit, push, or delete, use a GitHub token with the `gist` scope or Gists write permission. Renew an older Repotruck device login with `repotruck auth logout` and `repotruck auth login`. MCP exposes the same operations under `repotruck_gist_*`.
+**Windows PowerShell**
+
+```powershell
+irm https://github.com/sametcn99/repotruck/releases/latest/download/install.ps1 | iex
+```
+
+The installer selects your platform, verifies the archive against the release checksum, and installs for your user. Open a new terminal and run `repotruck --version`. Run the same command to upgrade, or use `repotruck update --check` to check for a new version.
+
+**Homebrew on macOS**
+
+```sh
+brew tap sametcn99/repotruck https://github.com/sametcn99/repotruck.git && brew install sametcn99/repotruck/repotruck
+```
+
+**Scoop on Windows**
+
+```powershell
+scoop bucket add repotruck https://github.com/sametcn99/repotruck.git; if ($LASTEXITCODE -eq 0) { scoop install repotruck/repotruck }
+```
+
+Upgrade with `brew update && brew upgrade sametcn99/repotruck/repotruck` or `scoop update; scoop update repotruck`. To install manually, extract a matching archive from [GitHub Releases](https://github.com/sametcn99/repotruck/releases/latest) and keep its `assets` directory beside the executable.
+
+### npm and Bun
+
+```bash
+npm i -g repotruck     # or try it first: npx repotruck (bunx repotruck on Bun)
+```
+
+#### npm package runtime requirements
+
+| Surface | Runtime requirement |
+| --- | --- |
+| Headless CLI (`sync`, `clone`, `status`, `move`, `reorganize`, `create`, `workspaces`, `search-code`, `mcp`, ...) and the MCP server | Node.js >= 20 or any recent Bun |
+| Interactive dashboard (running `repotruck` with no arguments) | Node.js >= 26.4 with `--experimental-ffi` or Bun >= 1.3.14 |
+
+If the dashboard runtime is missing, every headless subcommand still works; `repotruck doctor` reports the dashboard runtime status as a warning.
+
+You need [git](https://git-scm.com) on your `PATH` and a GitHub account (github.com or GitHub Enterprise). Authentication is resolved automatically — `REPOTRUCK_TOKEN`, then the [GitHub CLI](https://cli.github.com) (`gh auth login`, recommended), then a cached device-flow token.
+
+## Quick start
+
+Sign in, set the default workspace for your local checkouts, and sync your personal repositories into a new workspace.
+
+```bash
+repotruck auth login
+repotruck root "$HOME/repotruck"
+repotruck sync --scope user --preset categorized --no-gists
+```
+
+In PowerShell, use `repotruck root "$HOME\repotruck"` for the workspace path.
+
+A workspace using the `categorized` layout can look like this:
+
+```text
+~/repotruck/
+├── AGENTS.md
+└── sametcn99/
+    └── source/
+        └── repotruck/
+```
+
+Your account and repository names appear in place of `sametcn99` and `repotruck`. The generated `AGENTS.md` maps repositories to local paths so coding agents can find the right checkout.
+
+Run `repotruck status` to inspect the workspace. Rerun the sync command to clone new repositories and fast-forward existing checkouts. Omit `--no-gists` to include your account's Gists.
+
+Run `repotruck` without arguments to open the [dashboard](#the-dashboard).
 
 ## The dashboard
 
@@ -36,7 +96,7 @@ Run `repotruck` with no arguments and the interactive terminal UI takes over:
 repotruck
 ```
 
-The startup **Dashboard** shows tracked and untracked repositories, local Git status, Gist counts, and issues that need attention. Use Tab and Enter or the mouse to open an action. Press `r` to refresh, `v h` to return to Dashboard, and `v k` for the repository **Cockpit**. The Give star action appears after GitHub verifies that your account has yet to star the project.
+The startup **Dashboard** shows tracked and untracked repositories, local Git status, Gist counts, and issues that need attention. Use Tab and Enter or the mouse to open an action. Press `r` to refresh, `v h` to return to Dashboard, and `v k` for the repository **Cockpit**.
 
 In the Cockpit, three panes share the screen. **Scope** opens on the active workspace when it has tracked repositories. Enable your personal account or an organization to bring additional GitHub repositories into the list. The **repository list** shows tracked paths relative to the workspace root, and supports live search, sorting and multi-select. A **status panel** streams everything as it happens. Every workspace operation is reachable from the keyboard:
 
@@ -59,6 +119,10 @@ The mouse works too — the wheel scrolls, a click focuses and moves the cursor.
 The `categorized` preset groups forks by the GitHub account they were forked from, for example `sametcn99/forks/meta/react`. To move existing checkouts into these folders, open the layout preview with `R` or run `repotruck reorganize categorized --keep-custom --dry-run`. Review the plan, then run the command without `--dry-run` to apply it. Add `--scan` to include checkouts outside the workspace inventory. Repotruck uses GitHub to resolve source owners for older forks.
 
 **Pages (TUI v2).** The Views menu groups workspace, inspection, automation, organization and system pages. Press `F10` to open it, `←` / `→` to change groups, `↑` / `↓` to choose a view, and `Enter` to open it. Press `?` or `F1` for shortcuts on the current page. You can also open pages with `v` followed by the page letter (`v s` Sync Center, `v t` Status Matrix, `v e` Code Search, `v r` Run Console, `v a` Settings, …), cycle with `[` / `]`, return with `Escape`, or pick them from the `:` palette. Right-clicking (or pressing `→` on) a repository opens a context menu with every repo-targeted action. Data pages copy their table as JSON with `J` (the `--json` counterpart), and the palette's Command Form edits any command's flags with the equivalent CLI line built live at the bottom.
+
+The **About** page is available from the TUI's System menu or `v` then `o`. Run
+`repotruck --about` (or `repotruck about`) for the same description and GitHub link without opening the TUI.
+The TUI checks your current GitHub session and shows **Give star** only when you have not starred the project. Click it once (or press `s` / Enter); the button disappears after GitHub confirms the star. Press `r` to retry a failed status check.
 
 <!-- screenshots:start -->
 <details>
@@ -116,55 +180,6 @@ The `categorized` preset groups forks by the GitHub account they were forked fro
 
 </details>
 <!-- screenshots:end -->
-
-## Install
-
-The standalone distribution includes the dashboard, CLI, and MCP server and runs without Node.js, Bun, or npm. It supports x64 and ARM64 on Linux with glibc, macOS, and Windows.
-
-**Linux, macOS, or Git Bash on Windows**
-
-```sh
-curl -fsSL https://github.com/sametcn99/repotruck/releases/latest/download/install.sh | sh
-```
-
-**Windows PowerShell**
-
-```powershell
-irm https://github.com/sametcn99/repotruck/releases/latest/download/install.ps1 | iex
-```
-
-The installer selects your platform, verifies the archive against the release checksum, and installs for your user. Open a new terminal and run `repotruck --version`. Run the same command to upgrade, or use `repotruck update --check` to check for a new version.
-
-**Homebrew on macOS**
-
-```sh
-brew tap sametcn99/repotruck https://github.com/sametcn99/repotruck.git && brew install sametcn99/repotruck/repotruck
-```
-
-**Scoop on Windows**
-
-```powershell
-scoop bucket add repotruck https://github.com/sametcn99/repotruck.git; if ($LASTEXITCODE -eq 0) { scoop install repotruck/repotruck }
-```
-
-Upgrade with `brew update && brew upgrade sametcn99/repotruck/repotruck` or `scoop update; scoop update repotruck`. To install manually, extract a matching archive from [GitHub Releases](https://github.com/sametcn99/repotruck/releases/latest) and keep its `assets` directory beside the executable.
-
-### npm and Bun
-
-```bash
-npm i -g repotruck     # or try it first: npx repotruck (bunx repotruck on Bun)
-```
-
-#### npm package runtime requirements
-
-| Surface | Runtime requirement |
-| --- | --- |
-| Headless CLI (`sync`, `clone`, `status`, `move`, `reorganize`, `create`, `workspaces`, `search-code`, `mcp`, ...) and the MCP server | Node.js >= 20 or any recent Bun |
-| Interactive dashboard (running `repotruck` with no arguments) | Node.js >= 26.4 with `--experimental-ffi` or Bun >= 1.3.14 |
-
-If the dashboard runtime is missing, every headless subcommand still works; `repotruck doctor` reports the dashboard runtime status as a warning.
-
-You need [git](https://git-scm.com) on your `PATH` and a GitHub account (github.com or GitHub Enterprise). Authentication is resolved automatically — `REPOTRUCK_TOKEN`, then the [GitHub CLI](https://cli.github.com) (`gh auth login`, recommended), then a cached device-flow token.
 
 ## Headless CLI
 
@@ -236,6 +251,21 @@ claude mcp add repotruck -- repotruck mcp
 Any MCP client works with `command: "npx"` and `args: ["-y", "repotruck", "mcp"]`. See the [MCP documentation](https://sametcn99.github.io/repotruck/#mcp) for tools, resources and prompts.
 
 GitHub Enterprise is supported everywhere via `--base-url` or `config set github.baseUrl` — [details in the reference](https://sametcn99.github.io/repotruck/#reference).
+
+## GitHub Gists
+
+Open **Gists** with `v j` in the dashboard and use `?` for shortcuts. Personal and all workspace syncs clone your public and secret Gists under `gists/<id>` at the workspace root. On sync or during `repotruck workspaces migrate`, existing checkouts under `.repotruck/gists/<id>` move to the new location with their local Git history and changes. Use `repotruck sync --no-gists` to sync repositories only. Secret Gists are accessible to anyone who has their link.
+
+```bash
+repotruck gist list
+repotruck gist clone <gist-url>
+repotruck gist open <gist-id> vscode
+repotruck gist create --file notes.md
+repotruck gist edit <gist-id> --file notes.md --description "Updated notes"
+repotruck gist push <gist-id>
+```
+
+`gist sync` with no IDs includes account and tracked Gists. The workspace's generated `AGENTS.md` links to tracked Gist checkouts. Stage and commit local changes with Git before using `gist push`. `gist delete <gist-id> --yes` deletes the Gist on GitHub and keeps the local checkout. Set `--public` to create a public Gist. To create, edit, push, or delete, use a GitHub token with the `gist` scope or Gists write permission. Renew an older Repotruck device login with `repotruck auth logout` and `repotruck auth login`. MCP exposes the same operations under `repotruck_gist_*`.
 
 ## Contributing
 
