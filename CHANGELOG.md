@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.12] - 2026-12-06
+
 ### Changed
 
 - Remember a confirmed GitHub star locally for the current credentials. The terminal dashboard and Omarchy widget share the result across launches.
