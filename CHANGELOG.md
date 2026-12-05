@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.11] - 2026-12-06
+
+### Added
+
+- Integrate with [repotruck-omarchy](https://github.com/sametcn99/repotruck-omarchy). The widget can check and star the main project through repotruck’s authenticated GitHub session.
+- Include repository-relative paths and aliases in `repotruck status --json` so integrations can display and search local checkouts.
+- Document creating and syncing a first workspace in the README.
+
+### Fixed
+
+- Retry transient Windows file locks during installer directory moves and workspace deletion.
+- Give interrupted Windows Git clone and process-tree shutdown tests enough time to finish.
+
+
 ## [1.0.10] - 2026-12-03
 
 ### Added
