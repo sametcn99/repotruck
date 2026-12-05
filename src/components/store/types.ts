@@ -375,6 +375,7 @@ import type { GistSession } from "../../services/gists.ts";
 import type { RemoteRepoHealth } from "../../services/github.ts";
 import type { HealthScoreResult } from "../../services/healthScore.ts";
 import type { RepoStatusLine } from "../../services/lifecycle.ts";
+import type { ProjectStarCache } from "../../services/projectStarCache.ts";
 import type { RunRepoResult } from "../../services/runner.ts";
 import type { TrashEntry } from "../../services/trash.ts";
 
@@ -387,6 +388,7 @@ export interface GithubClient extends GitHubRepoReader, GistSession {
   archiveRepo?(owner: string, name: string): Promise<RepoInfo>;
   searchRepos?(query: string, limit: number): Promise<RepoInfo[]>;
   getRepoRemoteHealth?(owner: string, name: string): Promise<RemoteRepoHealth>;
+  readonly projectStarCache?: ProjectStarCache;
   isProjectStarred?(signal?: AbortSignal): Promise<boolean>;
   starProject?(signal?: AbortSignal): Promise<void>;
 }

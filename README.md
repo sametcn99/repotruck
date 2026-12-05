@@ -126,7 +126,7 @@ The `categorized` preset groups forks by the GitHub account they were forked fro
 
 The **About** page is available from the TUI's System menu or `v` then `o`. Run
 `repotruck --about` (or `repotruck about`) for the same description and GitHub link without opening the TUI.
-The TUI checks your current GitHub session and shows **Give star** only when you have not starred the project. Click it once (or press `s` / Enter); the button disappears after GitHub confirms the star. Press `r` to retry a failed status check.
+The TUI shows **Give star** for an unstarred account. Click it once or press `s` / Enter. After GitHub confirms the star, repotruck saves it for the current GitHub credentials without an expiry. The TUI, CLI, and Omarchy widget reuse that confirmation. Press `r` to retry a failed status check.
 
 <!-- screenshots:start -->
 <details>

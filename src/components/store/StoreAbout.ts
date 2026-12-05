@@ -6,6 +6,7 @@ export class StoreAbout extends StoreCore {
   refreshProjectStar = async (keepConfirmed = false): Promise<void> => {
     if (this.operations.has("project-star")) return;
     const github = this.github;
+    const account = this.userLoginValue;
     if (this.state.offline || this.state.phase !== "ready" || github === null) {
       this.set({
         projectStar: {
@@ -25,11 +26,21 @@ export class StoreAbout extends StoreCore {
       return;
     }
     const operation = this.workspaceOperation("project-star");
-    if (!keepConfirmed || this.state.projectStar.status !== "starred")
-      operation.set({ projectStar: { status: "checking", message: null } });
+    const cache = github.projectStarCache;
     try {
+      const cached = account && cache ? await cache.read(account) : null;
+      if (!operation.current() || this.github !== github) return;
+      if (cached) {
+        operation.set({
+          projectStar: { status: "starred", message: null },
+        });
+        return;
+      }
+      if (!keepConfirmed || this.state.projectStar.status !== "starred")
+        operation.set({ projectStar: { status: "checking", message: null } });
       const starred = await github.isProjectStarred(operation.signal);
-      if (this.github !== github) return;
+      if (!operation.current() || this.github !== github) return;
+      if (starred && account && cache) await cache.remember(account);
       operation.set({ projectStar: { status: starred ? "starred" : "available", message: null } });
     } catch (error) {
       if (this.github !== github) return;
@@ -48,12 +59,16 @@ export class StoreAbout extends StoreCore {
     if (this.state.projectStar.status !== "available" || this.operations.has("project-star"))
       return;
     const github = this.github;
+    const account = this.userLoginValue;
     if (this.state.offline || !github?.isProjectStarred || !github.starProject) return;
     const operation = this.workspaceOperation("project-star");
+    const cache = github.projectStarCache;
     operation.set({ projectStar: { status: "submitting", message: null } });
     try {
+      const cached = account && cache ? await cache.read(account) : null;
+      if (!operation.current() || this.github !== github) return;
       // An external star between opening About and clicking needs no second write.
-      if (!(await github.isProjectStarred(operation.signal))) {
+      if (!cached && !(await github.isProjectStarred(operation.signal))) {
         if (!operation.current() || this.github !== github) return;
         await github.starProject(operation.signal);
         if (!operation.current() || this.github !== github) return;
@@ -61,7 +76,8 @@ export class StoreAbout extends StoreCore {
           throw new Error("GitHub has not confirmed the star yet. Retry the status check.");
         }
       }
-      if (this.github !== github) return;
+      if (!operation.current() || this.github !== github) return;
+      if (!cached && account && cache) await cache.remember(account);
       operation.set({ projectStar: { status: "starred", message: null } });
     } catch (error) {
       if (this.github !== github) return;

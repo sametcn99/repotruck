@@ -6,6 +6,7 @@ import { simpleGit } from "simple-git";
 import { buildCliProgram } from "../src/cli/index.ts";
 import type { CliContext } from "../src/cli/shared.ts";
 import type { GitHubService, RepoInfo } from "../src/services/github.ts";
+import { createProjectStarCache } from "../src/services/projectStarCache.ts";
 import { updateWorkspace } from "../src/services/workspace.ts";
 
 const tempDirs: string[] = [];
@@ -192,15 +193,22 @@ afterAll(() => {
 
 test("about star checks the selected GitHub account before issuing a single write", async () => {
   const calls: string[] = [];
+  let activeToken = "test-session";
+  let currentAccount = "acme";
   let starred = false;
+  let accountChecks = 0;
   const overrides: Partial<CliContext> = {
     requireAuth: async (options) => {
       expect(options?.interactive).toBe(false);
-      return { token: "test-session", method: "env" };
+      return { token: activeToken, method: "env" };
     },
-    buildGithub: () =>
+    buildGithub: (token) =>
       ({
-        getUserLogin: async () => "acme",
+        projectStarCache: createProjectStarCache(token, process.env),
+        getUserLogin: async () => {
+          accountChecks++;
+          return currentAccount;
+        },
         isProjectStarred: async () => {
           calls.push("check");
           return starred;
@@ -211,8 +219,11 @@ test("about star checks the selected GitHub account before issuing a single writ
         },
       }) as ReturnType<CliContext["buildGithub"]>,
   };
-  const status = await runCli(["about", "star-status", "--json"], overrides);
+  const statusArgs = ["about", "star-status", "--json"];
+  const status = await runCli(statusArgs, overrides);
   expect(JSON.parse(status.stdout)).toMatchObject({ ok: true, account: "acme", starred: false });
+  expect(await createProjectStarCache(activeToken, process.env).read()).toBeNull();
+  expect(accountChecks).toBe(1);
   const wrongAccount = await runCli(
     ["about", "star", "--account", "another-user", "--json"],
     overrides,
@@ -225,7 +236,17 @@ test("about star checks the selected GitHub account before issuing a single writ
   const second = await runCli(args, overrides);
   expect(JSON.parse(first.stdout)).toMatchObject({ ok: true, account: "acme", starred: true });
   expect(JSON.parse(second.stdout)).toMatchObject({ ok: true, account: "acme", starred: true });
-  expect(calls).toEqual(["check", "check", "star", "check", "check"]);
+  const saved = await runCli(statusArgs, overrides);
+  expect(JSON.parse(saved.stdout)).toMatchObject({ ok: true, account: "acme", starred: true });
+  expect(calls).toEqual(["check", "check", "star", "check"]);
+  expect(accountChecks).toBe(3);
+
+  activeToken = "another-session";
+  currentAccount = "other";
+  starred = false;
+  const other = await runCli(statusArgs, overrides);
+  expect(JSON.parse(other.stdout)).toMatchObject({ ok: true, account: "other", starred: false });
+  expect(accountChecks).toBe(4);
 });
 
 describe("in-process CLI settings, root, presets, auth, update, doctor, and completions", () => {

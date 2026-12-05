@@ -4,6 +4,7 @@ import { logDiag, verboseEnabled } from "./diagnostics.ts";
 import { writeFileAtomic } from "./fsUtils.ts";
 import { GistApi } from "./gistApi.ts";
 import { isProjectStarred, starProject } from "./projectStar.ts";
+import { createProjectStarCache, type ProjectStarCache } from "./projectStarCache.ts";
 import { type RateLimitRetryOptions, withRateLimitRetry } from "./rateLimit.ts";
 
 export interface RepoInfo {
@@ -353,6 +354,7 @@ function etagOf(headers: unknown): string | null {
 export class GitHubService implements GitHubRepoReader, GitHubRepoCreator {
   private readonly octokit: Octokit;
   readonly gists?: GistApi;
+  readonly projectStarCache?: ProjectStarCache;
   private readonly retry: RateLimitRetryOptions | undefined;
   private readonly etagCache: EtagCacheStore | undefined;
 
@@ -366,6 +368,10 @@ export class GitHubService implements GitHubRepoReader, GitHubRepoCreator {
         ...(deps.baseUrl !== undefined ? { baseUrl: deps.baseUrl } : {}),
       });
     this.retry = deps.retry;
+    const baseUrl = this.octokit.request?.endpoint?.DEFAULTS?.baseUrl;
+    if (baseUrl === "https://api.github.com" && !process.env.REPOTRUCK_NO_API_CACHE) {
+      this.projectStarCache = createProjectStarCache(token, process.env);
+    }
     if (deps.baseUrl === undefined || deps.baseUrl === "https://api.github.com") {
       this.gists = new GistApi(this.octokit.request, deps.retry);
     }

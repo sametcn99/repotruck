@@ -4,6 +4,7 @@ import { Dashboard } from "../src/components/Dashboard.tsx";
 import { Store } from "../src/components/store.ts";
 import { diagSnapshot } from "../src/services/diagnostics.ts";
 import { GitHubService } from "../src/services/github.ts";
+import { createProjectStarCache } from "../src/services/projectStarCache.ts";
 import type { RateLimitRetryOptions } from "../src/services/rateLimit.ts";
 import { storeDeps, waitUntil, workspaceFixture } from "./helpers/hardening.ts";
 import { testRender } from "./helpers/render.tsx";
@@ -40,13 +41,19 @@ function client(
 async function makeStore(
   check: (signal?: AbortSignal) => Promise<boolean>,
   star: (signal?: AbortSignal) => Promise<void> = async () => {},
+  useCache = false,
 ) {
   const f = workspaceFixture();
   fixtures.push(f);
   process.env.REPOTRUCK_CONFIG_DIR = f.configDir;
   await f.save();
   const base = storeDeps();
-  const github = { ...base.github!("test"), isProjectStarred: check, starProject: star };
+  const github = {
+    ...base.github!("fixture"),
+    isProjectStarred: check,
+    starProject: star,
+    ...(useCache ? { projectStarCache: createProjectStarCache("fixture", process.env) } : {}),
+  };
   const store = new Store(f.root, { ...base, github: () => github });
   stores.push(store);
   await store.init();
@@ -227,6 +234,23 @@ describe("[E74] About star interaction and ownership", () => {
       await setup.dispose();
     }
   });
+  test("reopening About and refreshing use the saved star for the current account", async () => {
+    const check = mock(async () => true);
+    const { store, f } = await makeStore(check, undefined, true);
+    await store.refreshProjectStar();
+    expect(store.getSnapshot().projectStar.status).toBe("starred");
+
+    const cache = createProjectStarCache("fixture", { REPOTRUCK_CONFIG_DIR: f.configDir });
+    expect(await cache.read("ACME")).toBe("acme");
+    check.mockResolvedValue(false);
+    store.setView("cockpit");
+    store.setView("about");
+    await store.refreshProjectStar();
+
+    expect(store.getSnapshot().projectStar.status).toBe("starred");
+    expect(check).toHaveBeenCalledTimes(1);
+  });
+
   test("no star action appears before a pending check, or after a check failure; r safely retries", async () => {
     const pending = deferred<boolean>();
     let mode: "pending" | "error" | "available" = "pending";

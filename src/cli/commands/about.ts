@@ -50,6 +50,19 @@ async function projectStar(
         return;
       }
       const github = ctx.buildGithub(token, baseUrl);
+      const report = (account: string, starred: boolean) =>
+        process.stdout.write(
+          options.json
+            ? `${JSON.stringify({ command, ok: true, account, starred })}\n`
+            : `${account} ${starred ? "has starred" : "has not starred"} ${APP_GITHUB_URL}\n`,
+        );
+
+      const cached = await github.projectStarCache?.read(options.account);
+      if (cached) {
+        report(cached, true);
+        return;
+      }
+
       const signal = AbortSignal.timeout(30_000);
       let account: string;
       try {
@@ -78,11 +91,8 @@ async function projectStar(
         if (!starred) throw new Error("GitHub has not confirmed the star. Check the status again.");
       }
 
-      process.stdout.write(
-        options.json
-          ? `${JSON.stringify({ command, ok: true, account, starred })}\n`
-          : `${account} ${starred ? "has starred" : "has not starred"} ${APP_GITHUB_URL}\n`,
-      );
+      if (starred) await github.projectStarCache?.remember(account);
+      report(account, starred);
     },
     { command, json: options.json },
   );
