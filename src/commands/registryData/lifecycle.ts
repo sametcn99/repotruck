@@ -102,6 +102,24 @@ export const LIFECYCLE_COMMANDS: readonly CommandSpec[] = [
     flags: [f("--base-url", "url", "GitHub Enterprise API URL", "Settings › connection")],
   },
   {
+    id: "resume",
+    path: "resume",
+    title: "Resume work",
+    group: "Lifecycle",
+    summary: "Recent work, stashes, worktrees and outgoing branches",
+    args: [],
+    surface: { kind: "view", view: "status" },
+    requires: ["workspace"],
+    flags: [
+      f("--days", "int", "recent commit window", "expand a status row", { adapted: true }),
+      f("--open", "string", "choose a checkout to open", "repository launcher", {
+        complete: "apps",
+        adapted: true,
+      }),
+      jsonFlag("copy table as JSON"),
+    ],
+  },
+  {
     id: "status",
     path: "status",
     title: "Status Matrix",

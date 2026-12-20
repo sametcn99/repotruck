@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-20
+
+### Added
+
+- Find recent local work with `repotruck resume`, including inactive branches, stashes and dirty worktrees. Pick an editor with `--open`, use `--json`, expand Status Matrix rows or request `resume: true` via MCP.
+
+### Fixed
+
+- Fail `status --check` when a tracked directory is not a repository or Git cannot read its status.
+
 ## [1.0.12] - 2026-12-06
 
 ### Changed

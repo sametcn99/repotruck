@@ -111,7 +111,7 @@ export const MCP_TOOL_CATALOG: readonly McpToolDoc[] = [
     name: "repotruck_status",
     title: "Repository git status",
     description:
-      "Per-repository Git health for a workspace, exactly like `repotruck status`: for every tracked repository reports missing-on-disk, dirty or clean tree, ahead/behind counts against upstream, linked worktrees, category, custom flag, aliases, and optional diff details or remote PR/CI checks. Read-only.",
+      "Per-repository Git health for a workspace, exactly like `repotruck status`: for every tracked repository reports missing-on-disk, dirty or clean tree, ahead/behind counts against upstream, linked worktrees, category, custom flag, aliases, and optional diff details, local resume activity or remote PR/CI checks. Read-only.",
   },
   {
     name: "repotruck_sync",

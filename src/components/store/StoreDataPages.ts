@@ -141,6 +141,7 @@ export class StoreDataPages extends StoreWorkspacePages {
             : undefined;
         const result = await this.deps.workspaceStatusFn(operation.root, config, {
           detail: true,
+          resume: true,
           remote: wantRemote,
           ...(github !== undefined ? { github } : {}),
         });

@@ -19,6 +19,7 @@ import { register as registerOpen } from "./commands/open.ts";
 import { register as registerPreset } from "./commands/preset.ts";
 import { register as registerProfile } from "./commands/profile.ts";
 import { register as registerReorganize } from "./commands/reorganize.ts";
+import { register as registerResume } from "./commands/resume.ts";
 import { register as registerRoot } from "./commands/root.ts";
 import { register as registerRun } from "./commands/run.ts";
 import { register as registerScan } from "./commands/scan.ts";
@@ -69,6 +70,7 @@ export async function buildCliProgram(
   registerLifecycle(cmd, ctx);
   registerTrash(cmd, ctx);
   registerStatus(cmd, ctx);
+  registerResume(cmd);
   registerScan(cmd, ctx);
   registerWorkspaces(cmd, ctx);
   registerProfile(cmd, ctx);

@@ -298,6 +298,26 @@ export const COMMAND_GROUPS: readonly CommandGroup[] = [
         ],
       },
       {
+        name: "resume",
+        summary: "Recent work, stashes, worktrees and outgoing branches",
+        usage: "repotruck resume [options]",
+        examples: [],
+        flags: [
+          {
+            flag: "--days <days>",
+            description: "recent commit window",
+          },
+          {
+            flag: "--open <open>",
+            description: "choose a checkout to open",
+          },
+          {
+            flag: "--json",
+            description: "machine-readable JSON output",
+          },
+        ],
+      },
+      {
         name: "status",
         summary: "Per-repository git health",
         usage: "repotruck status [options]",

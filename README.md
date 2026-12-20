@@ -207,6 +207,7 @@ Every dashboard action is also a plain subcommand — scriptable, CI-friendly, n
 
 **Inspection & bulk operations**
 
+- `repotruck resume` — show recent commits (seven days by default), outstanding branches, stashes and checkout paths. Try `repotruck resume --days 14 --open code` and enter a checkout number. This never switches branches or fetches. Counts use local tracking refs. A missing upstream leaves the count unknown. Use `--json` for the full branch inventory of matching repositories or pass `resume: true` to the MCP tool `repotruck_status`. Output can include private paths and commit subjects.
 - `repotruck status` — per-repository git health: dirty, ahead/behind, diff stats with visual bars (`-D`), filter (`-f`), CI exit check (`-c`)
 - `repotruck stats` — languages, categories, stale repositories, disk footprint
 - `repotruck search-code <pattern>` — tree-sitter symbol search across the workspace

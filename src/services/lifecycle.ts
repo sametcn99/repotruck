@@ -8,11 +8,12 @@ import type { RemoteRepoHealth, RepoInfo } from "./github.ts";
 import { collectDetailedGitStatus, type DetailedGitStatus } from "./gitState.ts";
 import { resolveRepoRef } from "./launcher.ts";
 import { moveDir } from "./mover.ts";
+import { collectResume, type ResumeInfo } from "./resume.ts";
 import { targetDirFor, toPosixRelative, updateWorkspace } from "./workspace.ts";
 import { assertWorkspacePath, workspacePath } from "./workspacePaths.ts";
 import { centralStorePath } from "./workspaceRegistry.ts";
 import { workspaceStatePath } from "./workspaceState.ts";
-import { isLinkedWorktree, repositoryMoveProblem } from "./worktree.ts";
+import { inspectGitDotEntry, isLinkedWorktree, repositoryMoveProblem } from "./worktree.ts";
 
 function notTrackedMessage(ref: string, env?: EnvLike): string {
   return `not tracked by repotruck: ${ref} (records: ${centralStorePath(env)})`;
@@ -439,6 +440,8 @@ export interface RepoStatusLine {
   relativePath?: string;
   aliases?: string[];
   dirty?: boolean;
+  problem?: "not-repository" | "unknown-status" | "activity-unavailable";
+  resume?: ResumeInfo;
   ahead?: number;
   behind?: number;
   missing?: boolean;
@@ -450,6 +453,7 @@ export interface RepoStatusLine {
 export interface WorkspaceStatusOptions {
   concurrency?: number;
   detail?: boolean;
+  resume?: boolean;
   remote?: boolean;
   github?: RemoteHealthReader;
 }
@@ -488,10 +492,14 @@ export async function workspaceStatus(
           };
         }
         const worktree = isLinkedWorktree(dir);
+        let problem: RepoStatusLine["problem"];
         const git = simpleGit(dir);
         let inside: string;
         try {
-          inside = (await git.raw(["rev-parse", "--is-inside-work-tree"])).trim();
+          inside =
+            inspectGitDotEntry(dir).kind === "none"
+              ? ""
+              : (await git.raw(["rev-parse", "--is-inside-work-tree"])).trim();
         } catch {
           inside = "";
         }
@@ -500,6 +508,7 @@ export async function workspaceStatus(
         let aheadNum = 0;
         let behindNum = 0;
         if (inside !== "true") {
+          problem = "not-repository";
           parts.push("not a git repository");
         } else {
           try {
@@ -507,6 +516,7 @@ export async function workspaceStatus(
             isDirty = status.trim().length > 0;
             parts.push(isDirty ? "dirty" : "clean");
           } catch {
+            problem = "unknown-status";
             parts.push("unknown git status");
           }
           try {
@@ -525,11 +535,20 @@ export async function workspaceStatus(
           parts.push(`alias ${aliases.join(", ")}`);
         }
         let details: DetailedGitStatus | undefined;
-        if (options.detail && inside === "true") {
+        if (options.detail && !problem) {
           try {
             details = await collectDetailedGitStatus(git);
           } catch {
             // ignore detail collection failure
+          }
+        }
+        let resume: ResumeInfo | undefined;
+        if (options.resume && !problem) {
+          try {
+            resume = await collectResume(dir);
+          } catch {
+            problem = "activity-unavailable";
+            parts.push("activity unavailable");
           }
         }
         let remote: RemoteRepoHealth | undefined;
@@ -547,7 +566,8 @@ export async function workspaceStatus(
           relativePath,
           aliases,
           line: `${key} \u2014 ${parts.join(", ")}`,
-          dirty: isDirty,
+          ...(problem ? { problem } : { dirty: isDirty }),
+          ...(resume ? { resume } : {}),
           ahead: aheadNum,
           behind: behindNum,
           missing: false,

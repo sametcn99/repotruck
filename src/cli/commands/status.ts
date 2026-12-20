@@ -22,10 +22,7 @@ export function register(program: Command, ctx: CliContext): void {
     .option("--profile <name>", "Only inspect repositories in the named profile")
     .option("--remote", "Fetch open PR counts and default-branch CI check state from GitHub")
     .option("--base-url <url>", "GitHub Enterprise base URL (used with --remote)")
-    .option(
-      "-c, --check",
-      "Exit with non-zero exit code if any repo has uncommitted/unpushed changes",
-    )
+    .option("-c, --check", "Fail for missing, invalid, unreadable, dirty or ahead repositories")
     .option("--json", "Output results as JSON")
     .action(
       async (options: {
@@ -81,6 +78,7 @@ export function register(program: Command, ctx: CliContext): void {
                   aliases: r.aliases,
                   line: r.line,
                   dirty: r.dirty,
+                  problem: r.problem,
                   ahead: r.ahead,
                   behind: r.behind,
                   missing: r.missing,
@@ -133,7 +131,9 @@ export function register(program: Command, ctx: CliContext): void {
             }
 
             if (options.check) {
-              const needsAttention = repos.some((r) => r.dirty || (r.ahead ?? 0) > 0 || r.missing);
+              const needsAttention = repos.some(
+                (r) => r.problem || r.dirty || (r.ahead ?? 0) > 0 || r.missing,
+              );
               if (needsAttention) {
                 process.exitCode = 1;
               }

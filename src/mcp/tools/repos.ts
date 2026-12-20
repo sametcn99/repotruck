@@ -193,10 +193,14 @@ export function registerReposTools(server: McpServer, ctx: ToolContext): void {
     {
       title: "Repository git status",
       description:
-        "Per-repository Git health for a workspace, exactly like `repotruck status`: for every tracked repository reports missing-on-disk, dirty or clean tree, ahead/behind counts against upstream, linked worktrees, category, custom flag, aliases, and optional diff details or remote PR/CI checks. Read-only.",
+        "Per-repository Git health for a workspace, exactly like `repotruck status`: for every tracked repository reports missing-on-disk, dirty or clean tree, ahead/behind counts against upstream, linked worktrees, category, custom flag, aliases, and optional diff details, local resume activity or remote PR/CI checks. Read-only.",
       annotations: { readOnlyHint: true, idempotentHint: true },
       inputSchema: z.object({
         root: rootParam,
+        resume: z
+          .boolean()
+          .optional()
+          .describe("Include local branches, stashes and worktree changes"),
         detail: z.boolean().optional().describe("Include outgoing commits and per-file diff stats"),
         pinned: z.boolean().optional().describe("Only inspect pinned repositories"),
         profile: z
@@ -210,11 +214,12 @@ export function registerReposTools(server: McpServer, ctx: ToolContext): void {
           .describe("Also query GitHub for open PR count and default-branch CI state"),
       }),
     },
-    async ({ root: rootArg, detail, pinned, profile, remote }) =>
+    async ({ root: rootArg, resume, detail, pinned, profile, remote }) =>
       guarded(async () => {
         const root = await requireWorkspaceRoot(rootArg);
         const github = remote ? (await requireAuth()).github : undefined;
         const result = await getWorkspaceStatus(root, env, {
+          resume: resume === true,
           detail: detail === true,
           pinned: pinned === true,
           profile,

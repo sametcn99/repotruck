@@ -1,6 +1,7 @@
 import { useKeyboard } from "@opentui/react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { RepoStatusLine } from "../../services/lifecycle.ts";
+import { resumeLines } from "../../services/resume.ts";
 import type { Store } from "../store.ts";
 import { theme } from "../theme.ts";
 import { copyJson } from "../ui/JsonCopy.ts";
@@ -38,7 +39,7 @@ export function StatusMatrixView({
   const remote = data?.remote ?? false;
   const rows = filteredRows(data?.repos ?? [], filter, snapshot.localHealth);
   const attention = (data?.repos ?? []).filter(
-    (r) => r.dirty === true || (r.ahead ?? 0) > 0 || r.missing === true,
+    (r) => r.problem || r.dirty === true || (r.ahead ?? 0) > 0 || r.missing === true,
   ).length;
 
   const columns = [
@@ -234,7 +235,8 @@ function filteredRows(
 }
 
 function statusCells(line: RepoStatusLine, remote: boolean): string[] {
-  const state = line.missing === true ? "missing" : line.dirty === true ? "dirty" : "clean";
+  const state =
+    line.problem ?? (line.missing === true ? "missing" : line.dirty === true ? "dirty" : "clean");
   const ab =
     (line.ahead ?? 0) > 0 || (line.behind ?? 0) > 0
       ? `↑${line.ahead ?? 0} ↓${line.behind ?? 0}`
@@ -256,12 +258,15 @@ function statusCells(line: RepoStatusLine, remote: boolean): string[] {
 }
 
 function statusDetail(line: RepoStatusLine): string[] | undefined {
+  if (line.problem) return [line.line];
   const details = line.details;
   if (details === undefined)
     return line.missing === true
       ? ["clone missing — untrack, re-clone or restore from trash"]
       : undefined;
-  const out: string[] = [];
+  const out: string[] = line.resume
+    ? resumeLines(line.resume, Date.now() / 1000 - 604800).slice(0, 8)
+    : [];
   if (details.branch !== "")
     out.push(`branch: ${details.branch} → ${details.upstream ?? "no upstream"}`);
   for (const commit of details.outgoingCommits.slice(0, 5)) {
