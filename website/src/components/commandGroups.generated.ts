@@ -301,7 +301,11 @@ export const COMMAND_GROUPS: readonly CommandGroup[] = [
         name: "resume",
         summary: "Recent work, stashes, worktrees and outgoing branches",
         usage: "repotruck resume [options]",
-        examples: [],
+        examples: [
+          "repotruck resume",
+          "repotruck resume --days 14 --open code",
+          "repotruck resume --json",
+        ],
         flags: [
           {
             flag: "--days <days>",

@@ -150,6 +150,7 @@ export const DOC_EXAMPLES: Record<string, readonly string[]> = {
     "repotruck trash empty --yes",
   ],
   archive: ["repotruck archive monalisa/old-project"],
+  resume: ["repotruck resume", "repotruck resume --days 14 --open code", "repotruck resume --json"],
   status: [
     "repotruck status",
     "repotruck status -D",
