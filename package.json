@@ -73,7 +73,7 @@
     "opentui-tree-sitter": "npm:web-tree-sitter@0.25.10"
   },
   "dependencies": {
-    "@modelcontextprotocol/node": "2.1.2",
+    "@modelcontextprotocol/node": "2.1.3",
     "@modelcontextprotocol/server": "^2.4.0",
     "@octokit/auth-oauth-device": "^8.0.5",
     "@octokit/rest": "^22.0.1",
